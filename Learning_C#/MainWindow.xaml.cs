@@ -198,9 +198,6 @@ namespace Learning_C_
                 if (_vm is not { } vm)
                     return;
 
-                if (vm.ActualSessionState == GameSessionState.Playing)
-                    return;
-
                 vm.Board.Start(
                     tc.Minutes,
                     tc.IncrementSeconds,
@@ -268,7 +265,12 @@ namespace Learning_C_
                 if (dialog.ShowDialog() == true &&
                     dialog.SelectedColor is PieceColor color)
                 {
-                    vm.ApplyGameResult(new GameResult(false, color));
+                    PieceColor winner = color == PieceColor.White
+                                        ? PieceColor.Black
+                                        : PieceColor.White;
+
+                    vm.ApplyGameResult(new GameResult(winner, GameEndReason.Resignation));
+                    
                 }
             });
         }
@@ -333,7 +335,7 @@ namespace Learning_C_
                 }
                 else if (accepted)
                 {
-                    vm.ApplyGameResult(new GameResult(true, null));
+                    vm.ApplyGameResult(new GameResult(null, GameEndReason.DrawAgreement));
                 }       
             });
         }

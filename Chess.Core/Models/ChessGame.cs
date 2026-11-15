@@ -1,11 +1,14 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
+﻿
 namespace Chess.Core.Models
-{
+{    
 
-    public sealed record GameResult(bool IsDraw, PieceColor? playerColor);
+    public enum GameEndReason { Checkmate, Stalemate, Resignation, DrawAgreement, Timeout }
+
+    public sealed record GameResult(PieceColor? Winner, GameEndReason Reason)
+    {
+        public bool IsDraw => Winner is null;
+    }
+
 
     public sealed class ChessGame
     {   

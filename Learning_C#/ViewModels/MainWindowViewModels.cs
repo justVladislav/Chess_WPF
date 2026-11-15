@@ -152,9 +152,9 @@ namespace Learning_C_.ViewModels
 
             if(GameResult.IsDraw != true)
                 GameResult.WinnerTitle =
-                    result?.playerColor == PieceColor.White
-                        ? "Black Player Wins"
-                        : "White Player Wins";
+                    result?.Winner == PieceColor.White
+                                    ? "White Player Wins"
+                                    : "Black Player Wins";
 
 
             ActualSessionState = GameSessionState.Finished;
