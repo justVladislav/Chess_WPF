@@ -1,0 +1,133 @@
+﻿using CommunityToolkit.Mvvm.ComponentModel; // Если используете CommunityToolkit
+using System.Diagnostics;
+using Chess.Core.Models;
+
+using System.Windows.Threading;
+
+namespace Learning_C_.Models
+{
+    
+    public partial class ChessClock : ObservableObject    {
+        
+        private TimeSpan _whiteRemaining;
+        private TimeSpan _blackRemaining;
+
+        [ObservableProperty]
+        private TimeSpan _whiteTime;
+
+        [ObservableProperty]
+        private TimeSpan _blackTime;
+        public PieceColor _activePlayer = PieceColor.White;
+        private bool _serverControlled;
+        private double PlusSeconds;
+
+        public ChessClock(int minutes, int?  seconds)
+        {
+            _whiteRemaining = TimeSpan.FromMinutes(minutes);
+            _blackRemaining = TimeSpan.FromMinutes(minutes);
+
+            WhiteTime = _whiteRemaining;
+            BlackTime = _blackRemaining;
+           
+            if(seconds is not null)
+                PlusSeconds = (double)seconds;
+            else { PlusSeconds = 0; }
+
+            _timer.Tick += OnTimerTick;
+        }
+
+
+        private readonly Stopwatch _stopwatch = new();
+        private readonly DispatcherTimer _timer = new()
+        {
+            Interval = TimeSpan.FromMilliseconds(200)
+        };
+     
+
+        public void SwitchPlayer()
+        {
+            if (_serverControlled)
+                return;
+
+            _stopwatch.Stop();
+
+            if (_activePlayer == PieceColor.White)
+            {
+                _whiteRemaining =
+                _whiteRemaining - _stopwatch.Elapsed
+                + TimeSpan.FromSeconds(PlusSeconds);
+                WhiteTime = _whiteRemaining;
+            }               
+            else
+            {
+                _blackRemaining =
+                 _blackRemaining - _stopwatch.Elapsed
+                 + TimeSpan.FromSeconds(PlusSeconds);
+                BlackTime = _blackRemaining;
+            }
+
+
+            _activePlayer = _activePlayer == PieceColor.White
+                ? PieceColor.Black
+                : PieceColor.White;
+
+            _stopwatch.Restart();
+        }
+
+        private void OnTimerTick(object? sender, EventArgs e)
+        {
+            TimeSpan remaining;
+            if (_activePlayer == PieceColor.White)
+            {
+                remaining = _whiteRemaining - _stopwatch.Elapsed;
+                WhiteTime = remaining > TimeSpan.Zero
+                ? remaining
+                : TimeSpan.Zero;
+            }
+            else
+            {
+                remaining = _blackRemaining - _stopwatch.Elapsed;
+                BlackTime = remaining > TimeSpan.Zero
+                ? remaining
+                : TimeSpan.Zero;
+            }               
+        }
+
+        public void ApplyServerSnapshot(ClockSnapshot snapshot)
+        {
+            _serverControlled = true;
+
+            _whiteRemaining = TimeSpan.FromMilliseconds(
+                Math.Max(0, snapshot.WhiteMilliseconds));
+
+            _blackRemaining = TimeSpan.FromMilliseconds(
+                Math.Max(0, snapshot.BlackMilliseconds));
+
+            _activePlayer = snapshot.ActivePlayer;
+
+            WhiteTime = _whiteRemaining;
+            BlackTime = _blackRemaining;
+
+            if (snapshot.IsRunning)
+            {
+                _stopwatch.Restart();
+                _timer.Start();
+            }
+            else
+            {
+                Stop();
+            }
+        }
+        public void Start()
+        {
+            _stopwatch.Start();
+            _timer.Start();
+        }
+
+        public void Stop()
+        {
+            _stopwatch.Reset();           
+            _timer.Stop();
+        }
+    }
+}

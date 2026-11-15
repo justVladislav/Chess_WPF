@@ -1,0 +1,89 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Learning_C_</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Models\ChessMoveValidator.cs" />
+    <Compile Remove="Views\HomeView.xaml.cs" />
+    <Compile Remove="Views\Page1.xaml.cs" />
+    <Compile Remove="Views\Page2.xaml.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Resources\aufgeben.png" />
+    <None Remove="Resources\Bishop.png" />
+    <None Remove="Resources\BishopB.png" />
+    <None Remove="Resources\BishopW.png" />
+    <None Remove="Resources\draw.gif" />
+    <None Remove="Resources\handshake.png" />
+    <None Remove="Resources\KingB.png" />
+    <None Remove="Resources\KingW.png" />
+    <None Remove="Resources\Knight.png" />
+    <None Remove="Resources\KnightB.png" />
+    <None Remove="Resources\KnightW.png" />
+    <None Remove="Resources\PawnB.png" />
+    <None Remove="Resources\PawnW.png" />
+    <None Remove="Resources\Queen.png" />
+    <None Remove="Resources\QueenB.png" />
+    <None Remove="Resources\QueenW.png" />
+    <None Remove="Resources\resign.gif" />
+    <None Remove="Resources\Rook.png" />
+    <None Remove="Resources\RookB.png" />
+    <None Remove="Resources\RookW.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Remove="Views\HomeView.xaml" />
+    <Page Remove="Views\Page1.xaml" />
+    <Page Remove="Views\Page2.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.14" />
+    <PackageReference Include="WpfAnimatedGif" Version="2.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Chess.Core\Chess.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources\aufgeben.png" />
+    <Resource Include="Resources\Bishop.png" />
+    <Resource Include="Resources\BishopB.png" />
+    <Resource Include="Resources\BishopW.png" />
+    <Resource Include="Resources\draw.gif">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Resources\handshake.png" />
+    <Resource Include="Resources\KingB.png" />
+    <Resource Include="Resources\KingW.png" />
+    <Resource Include="Resources\Knight.png" />
+    <Resource Include="Resources\KnightB.png" />
+    <Resource Include="Resources\KnightW.png" />
+    <Resource Include="Resources\PawnB.png" />
+    <Resource Include="Resources\PawnW.png" />
+    <Resource Include="Resources\Queen.png" />
+    <Resource Include="Resources\QueenB.png" />
+    <Resource Include="Resources\QueenW.png" />
+    <Resource Include="Resources\resign.gif">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Resources\Rook.png" />
+    <Resource Include="Resources\RookB.png" />
+    <Resource Include="Resources\RookW.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Core\" />
+  </ItemGroup>
+
+</Project>

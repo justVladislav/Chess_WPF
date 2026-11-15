@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Chess.Core/Chess.Core.csproj" Id="b9333a9a-4cab-4975-acc7-aee86e65838a" />
+  <Project Path="Chess.Server/Chess.Server.csproj" Id="f43adecb-44a7-43dc-801b-b8dcd705a58e" />
+  <Project Path="Learning_C#/Learning_CSharp.csproj" />
+  <Project Path="Learning_C_.Tests/Learning_C_.Tests.csproj" Id="d5149eba-6eb0-47b9-b87b-ccade533d06e" />
+</Solution>
