@@ -19,4 +19,13 @@ namespace Chess.Core.Models
         PieceType? CapturedPiece,
         MoveKind Kind
     );
+
+    public sealed record AppliedMove(
+    int GameNumber,
+    int Ply,                 // порядковый номер полухода в партии, с 1
+    Position From,
+    Position To,
+    ClockSnapshot Clock,
+    GameResult? Result);     // не null, если этим ходом партия закончилась
+
 }

@@ -3,7 +3,6 @@ namespace Chess.Core.Models
 {    
 
     public enum GameEndReason { Checkmate, Stalemate, Resignation, DrawAgreement, Timeout }
-
     public sealed record GameResult(PieceColor? Winner, GameEndReason Reason)
     {
         public bool IsDraw => Winner is null;

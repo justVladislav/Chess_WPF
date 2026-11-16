@@ -31,20 +31,31 @@ namespace Learning_C_.Tests
             // Act & Assert
 
             // Посторонний не может выполнить ход
-            Assert.False(room.TryMakeMove(outsiderId, e2, e4));
+            Assert.Null(room.TryMakeMove(outsiderId, e2, e4));
 
             // Чёрные не могут ходить первыми
-            Assert.False(room.TryMakeMove(blackId, e7, e5));
+            Assert.Null(room.TryMakeMove(blackId, e7, e5));
 
             // Белые выполняют допустимый ход
-            Assert.True(room.TryMakeMove(whiteId, e2, e4));
+            AppliedMove? whiteMove = room.TryMakeMove(whiteId, e2, e4);
+            Assert.NotNull(whiteMove);
+            Assert.Equal(1, whiteMove.GameNumber);
+            Assert.Equal(1, whiteMove.Ply);
+            Assert.Equal(e2, whiteMove.From);
+            Assert.Equal(e4, whiteMove.To);
+            Assert.Null(whiteMove.Result);
+            // После хода белых часы идут у чёрных
+            Assert.Equal(PieceColor.Black, whiteMove.Clock.ActivePlayer);
 
             // Белые не могут ходить дважды подряд
-            Assert.False(room.TryMakeMove(whiteId,
+            Assert.Null(room.TryMakeMove(whiteId,
                 new Position(6, 3), new Position(4, 3)));
 
             // Теперь ход чёрных
-            Assert.True(room.TryMakeMove(blackId, e7, e5));
+            AppliedMove? blackMove = room.TryMakeMove(blackId, e7, e5);
+            Assert.NotNull(blackMove);
+            Assert.Equal(2, blackMove.Ply);
+            Assert.Equal(PieceColor.White, blackMove.Clock.ActivePlayer);
 
             // Проверяем состояние партии
             Assert.Equal(2, room.Game.Board.MoveHistory.Count);
@@ -58,7 +69,7 @@ namespace Learning_C_.Tests
             room.TryJoin("b", null, out _);
             room.TryConfigureTime("w", GameMode.Blitz, 3, 0);
             Assert.NotNull(room.TryStartGame("w", "ROOM"));
-            Assert.True(room.TryMakeMove("w", new Position(6, 4), new Position(4, 4)));
+            Assert.NotNull(room.TryMakeMove("w", new Position(6, 4), new Position(4, 4)));
             Assert.NotNull(room.TryResign("b"));
 
             Assert.Equal("w", room.TryOfferRematch("b"));
@@ -69,8 +80,31 @@ namespace Learning_C_.Tests
             Assert.True(start.Room.IsStarted);
             Assert.Empty(room.Game.Board.MoveHistory);
             // Ход принимается сразу, без отдельной команды StartRematch.
-            Assert.True(room.TryMakeMove("w", new Position(6, 3), new Position(4, 3)));
+            AppliedMove? move = room.TryMakeMove("w", new Position(6, 3), new Position(4, 3));
+            Assert.NotNull(move);
+            // Нумерация полуходов в новой партии начинается заново
+            Assert.Equal(2, move.GameNumber);
+            Assert.Equal(1, move.Ply);
         }
 
+
+        [Fact]
+        public void OfferDraw_AcceptDrawn_MoveWhenGameFinisehd()
+        {
+            var room = new ChessRoom();
+            room.TryJoin("w", null, out _);
+            room.TryJoin("b", null, out _);
+            room.TryConfigureTime("w", GameMode.Blitz, 3, 0);
+            Assert.NotNull(room.TryStartGame("w", "ROOM"));
+            Assert.NotNull(room.TryMakeMove("w", new Position(6, 4), new Position(4, 4)));
+            Assert.NotNull(room.TryOfferDraw("b"));
+            GameResult? draw = room.TryAcceptDraw("w");
+            Assert.NotNull(draw);
+            Assert.Equal(new GameResult(null, GameEndReason.DrawAgreement), draw);
+
+            // В завершённой партии ходить нельзя — даже тому, чья очередь
+            Assert.Null(room.TryMakeMove("b", new Position(1, 4), new Position(3, 4)));
+            Assert.Null(room.TryMakeMove("w", new Position(6, 3), new Position(4, 3)));
+        }
     }
 }

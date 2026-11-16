@@ -1,6 +1,5 @@
 ﻿using Chess.Core.AppConstants;
 using Chess.Core.Models;
-using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.AspNetCore.SignalR.Client;
 using System.Diagnostics;
 
@@ -9,17 +8,26 @@ namespace Learning_C_.Services
     public sealed class ChessConnectionService : IAsyncDisposable
     {
 
+        // ChessConnectionService — создаётся в потоке UI
+        private readonly SynchronizationContext _ui =
+            SynchronizationContext.Current
+            ?? throw new InvalidOperationException("Сервис нужно создавать в потоке UI");
+
+        private void Raise(Action action) => _ui.Post(_ => action(), null);
+
         public PieceColor? CurrentPlayerColor { get; private set; }
         public string? CurrentRoomId { get; private set; }
         private readonly HubConnection _connection;
-        public event Action<Position, Position>? MoveAccepted;
-        public event Action<int, int>? TimeConfigured;
+        public event Action<AppliedMove>? MoveApplied;        
         public event Action<ChessRoomInfo>? RoomUpdated;
-        public event Action<GameStartInfo>? GameStarted;
-        public event Action<ClockSnapshot>? ClockUpdated;
+        public event Action<GameStartInfo>? GameStarted;       
         public event Action<GameResult>? GameFinished;
         public event Action? DrawOffered;
         public event Action? RematchOffered;
+        // Связь восстановлена, и место в комнате возвращено.
+        // За время обрыва клиент мог пропустить любые сообщения.
+        public event Action? Reconnected;
+
         public string? RejoinToken { get; private set; }
         public ChessConnectionService(string serverUrl)
         {
@@ -37,66 +45,37 @@ namespace Learning_C_.Services
 
             _connection.Reconnected += async connectionId =>
             {
-                bool resumed = await ResumeRoomAsync();
-
-                if (!resumed)
+                try
                 {
-                    // Уведомить UI: восстановление не удалось
-                    return;
+                    // У нового соединения новый ConnectionId:
+                    // сначала возвращаем себе место в комнате.
+                    if (await ResumeRoomAsync())
+                        Raise(() => Reconnected?.Invoke());
                 }
-
-                // Следующий этап:
-                // запросить актуальный GameSnapshot
-                // и синхронизировать WPF-доску.
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Room resume failed: {ex.Message}");
+                }
             };
 
-            _connection.On<string>("Pong", message =>
-            {
-                Debug.WriteLine($"SERVER: {message}");
-            });
 
-            _connection.On<Position, Position>(
-                "MoveAccepted",
-                (from, to) =>
-                {
+            _connection.On<AppliedMove>(nameof(IChessClient.MoveApplied),
+                move => Raise(() => MoveApplied?.Invoke(move)));
 
-                    MoveAccepted?.Invoke(from, to);
-                });
+            _connection.On<ChessRoomInfo>(nameof(IChessClient.RoomUpdated),
+                info => Raise(() => RoomUpdated?.Invoke(info)));
 
-            _connection.On<int, int>(
-                "TimeConfigured",
-                (minutes, incrementSeconds) =>
-                {
-                    TimeConfigured?.Invoke(minutes, incrementSeconds);
-                });
+            _connection.On<GameStartInfo>(nameof(IChessClient.GameStarted),
+                start => Raise(() => GameStarted?.Invoke(start)));
 
-            _connection.On<ChessRoomInfo>("RoomUpdated", info =>
-            {
-                RoomUpdated?.Invoke(info);
-            });
+            _connection.On<GameResult>(nameof(IChessClient.GameFinished),
+                result => Raise(() => GameFinished?.Invoke(result)));
 
-            _connection.On<GameStartInfo>("GameStarted", info =>
-            {
-                GameStarted?.Invoke(info);
-            });
+            _connection.On(nameof(IChessClient.RematchOffered),
+                () => Raise(() => RematchOffered?.Invoke()));
 
-            _connection.On<ClockSnapshot>(
-            "ClockUpdated",
-            snapshot => ClockUpdated?.Invoke(snapshot));
-
-            _connection.On<GameResult>(
-                "GameFinished", gameResult =>
-                {
-                    GameFinished?.Invoke(gameResult);
-                });
-
-            _connection.On(
-                "DrawOffered", 
-                () => DrawOffered?.Invoke());
-
-            _connection.On(
-                "RematchOffered",
-                () => RematchOffered?.Invoke());
+            _connection.On(nameof(IChessClient.DrawOffered),
+                () => Raise(() => DrawOffered?.Invoke()));
 
         }
 
@@ -105,9 +84,6 @@ namespace Learning_C_.Services
             if (_connection.State == HubConnectionState.Disconnected)
                 await _connection.StartAsync();
         }
-
-        public Task PingAsync()
-            => _connection.InvokeAsync("Ping");
 
         public ValueTask DisposeAsync()
             => _connection.DisposeAsync();
@@ -207,8 +183,7 @@ namespace Learning_C_.Services
                 ? Task.CompletedTask
                 : _connection.StopAsync();
         }
-        public Task<GameSnapshot?> GetGameSnapshotAsync(
-                                                        string roomId)
+        public Task<GameSnapshot?> GetGameSnapshotAsync(string roomId)
         {
             return _connection.InvokeAsync<GameSnapshot?>(
                 "GetGameSnapshot",

@@ -6,11 +6,6 @@ namespace Chess.Core.Models
     public record struct PosAndIsAttackedCell(Position pos, bool isAttackedCell);
     public class ChessMoveService
     {   
-
-
-        //private List<PosAndIsAttackedCell> _LegalMoves = new List<PosAndIsAttackedCell>();     
-      
-
         public ChessMoveService()
         {
             

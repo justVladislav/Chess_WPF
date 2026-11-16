@@ -3,7 +3,6 @@ using Chess.Core.AppConstants;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Learning_C_.Services;
-using System.Windows;
 
 namespace Learning_C_.ViewModels;
 
@@ -86,7 +85,8 @@ public partial class GameSetupViewModel : ObservableObject
         IsHost && HasBlack && IsTimeConfigured &&
         !IsStarted && !IsBusy;
 
-    public event Action<GameSessionMode, TimeControl>? SessionReady;
+    public event Action<GameStartInfo>? SessionReady;
+    public event Action<TimeControl>? SessionReadyLocal;
     public event Action<GameSnapshot>? SessionResumed;
 
     // Номер последней партии, для которой уже поднят SessionReady.
@@ -95,33 +95,11 @@ public partial class GameSetupViewModel : ObservableObject
     public GameSetupViewModel(ChessConnectionService connection)
     {
         _connection = connection;
-        
-        _connection.RoomUpdated += info =>
-        {
-            _ = Application.Current.Dispatcher.InvokeAsync(
-                () => ApplyRoomInfo(info));
-        };
 
-        // Единственный вход в новую партию — и первую, и реванш.
-        _connection.GameStarted += start =>
-        {
-            _ = Application.Current.Dispatcher.InvokeAsync(() =>
-            {
-                if (start.Room.RoomId != RoomId)
-                    return;
-
-                // Состояние комнаты приходит в том же сообщении,
-                // отдельный RoomUpdated при старте не нужен.
-                ApplyRoomInfo(start.Room);
-
-                if (start.GameNumber == _currentGameNumber ||
-                    start.Room.TimeControl is null)
-                    return;                       // повтор уже обработанного сообщения
-
-                _currentGameNumber = start.GameNumber;
-                SessionReady?.Invoke(GameSessionMode.Online, start.Room.TimeControl);
-            });
-        };
+        // Сервис соединения сам поднимает события в потоке UI,
+        // поэтому Dispatcher здесь не нужен.
+        _connection.RoomUpdated += ApplyRoomInfo;
+        _connection.GameStarted += OnGameStarted;
     }
 
     partial void OnSelectedModeChanged(GameSessionMode value)
@@ -259,8 +237,28 @@ public partial class GameSetupViewModel : ObservableObject
         if (SelectedMode != GameSessionMode.Local)
             return;
 
-        SessionReady?.Invoke(GameSessionMode.Local, time);
+        SessionReadyLocal?.Invoke(time);
     }
+
+    // Единственный вход в новую партию — и первую, и реванш.
+    private void OnGameStarted(GameStartInfo start)
+    {
+        if (start.Room.RoomId != RoomId)
+            return;
+
+        // Состояние комнаты приходит в том же сообщении,
+        // отдельный RoomUpdated при старте не нужен.
+        ApplyRoomInfo(start.Room);
+
+        if (start.GameNumber == _currentGameNumber ||
+            start.Room.TimeControl is null)
+            return;                       // повтор уже обработанного сообщения
+
+        _currentGameNumber = start.GameNumber;
+        SessionReady?.Invoke(start);
+    }
+
+
 
     public async Task<bool> ConfigureTimeAsync(GameSettings? settings)
     {
@@ -456,7 +454,7 @@ public partial class GameSetupViewModel : ObservableObject
                 return;
             }
 
-            if (snapshot.IsStarted)
+            if (snapshot.Phase != GamePhase.Lobby)
             {
                 if (snapshot.TimeControl is null)
                 {

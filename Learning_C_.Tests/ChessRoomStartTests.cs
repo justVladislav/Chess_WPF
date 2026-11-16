@@ -55,7 +55,11 @@ namespace Learning_C_.Tests
             GameStartInfo? start = room.TryStartGame(White, RoomId);
 
             AssertFreshRunningGame(room, start, expectedGameNumber: 1);
-            Assert.True(room.TryMakeMove(White, E2, E4));
+
+            AppliedMove? move = room.TryMakeMove(White, E2, E4);
+            Assert.NotNull(move);
+
+
         }
 
         [Fact]
@@ -78,7 +82,8 @@ namespace Learning_C_.Tests
             var room = CreateReadyRoom();
 
             Assert.NotNull(room.TryStartGame(White, RoomId));
-            Assert.True(room.TryMakeMove(White, E2, E4));
+            AppliedMove? move = room.TryMakeMove(White, E2, E4);
+            Assert.NotNull(move);
             Assert.NotNull(room.TryResign(Black));
 
             // Чёрные предлагают, белые принимают
@@ -88,7 +93,8 @@ namespace Learning_C_.Tests
             AssertFreshRunningGame(room, rematch, expectedGameNumber: 2);
 
             // Ход принимается сразу, без отдельной команды запуска
-            Assert.True(room.TryMakeMove(White, D2, D4));
+            move = room.TryMakeMove(White, D2, D4);
+            Assert.NotNull(move);
         }
 
         [Fact]

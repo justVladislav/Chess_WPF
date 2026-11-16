@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 
 namespace Chess.Server;
 
+
 public sealed class ChessRoom
 {
     private readonly object _sync = new();
@@ -19,9 +20,8 @@ public sealed class ChessRoom
     private GameMode? _configuredMode;
     private PieceColor? _drawOfferedBy;
     private PieceColor? _rematchOfferedBy;
-    private int _gameNumber;
-    private enum RoomPhase { Lobby, Playing, Finished }
-    private RoomPhase _phase = RoomPhase.Lobby;
+    private int _gameNumber;  
+    private GamePhase _phase = GamePhase.Lobby;
     private static PieceColor Opposite(PieceColor color) =>
     color == PieceColor.White ? PieceColor.Black : PieceColor.White;
     private PieceColor? ColorOf(string connectionId) =>
@@ -98,7 +98,7 @@ public sealed class ChessRoom
             return null;
         }
     }
-    public bool TryMakeMove(
+    public AppliedMove? TryMakeMove(
     string connectionId,
     Position from,
     Position to)
@@ -107,26 +107,36 @@ public sealed class ChessRoom
             from.Column is < 0 or > 7 ||
             to.Row is < 0 or > 7 ||
             to.Column is < 0 or > 7)
-            return false;
+            return null;
 
         lock (_sync)
         {
             PieceColor? playerColor = ColorOf(connectionId);
 
             if (playerColor is null)
-                return false;
+                return null;
 
             var piece = Game.Board.Squares[from.Row, from.Column];
 
             if (piece is null || piece.Color != playerColor.Value)
-                return false;
+                return null;
 
-            if (_phase != RoomPhase.Playing || _clock is null)
-                return false;
+            if (_phase != GamePhase.Playing || _clock is null)
+                return null;
 
-            return _clock.TryMakeTimedMove(
+            bool moveMade = _clock.TryMakeTimedMove(
                 playerColor.Value,
                 () => Game.TryMove(from, to));
+
+            if (!moveMade) return null;
+
+            return new AppliedMove(_gameNumber,
+                        Game.Board.MoveHistory.Count,
+                        from,
+                        to,
+                        _clock.GetSnapshot(),
+                        _gameResult);
+
         }
     }   
 
@@ -138,7 +148,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Lobby)
+            if (_phase != GamePhase.Lobby)
                 return false;
 
             if (connectionId != WhiteConnectionId)
@@ -199,7 +209,7 @@ public sealed class ChessRoom
                         _timeSettings.Minutes,
                         _timeSettings.IncrementSeconds),
                 _configuredMode,
-                _phase == RoomPhase.Playing,
+                _phase == GamePhase.Playing,
                 WhiteConnectionId is not null,
                 BlackConnectionId is not null
 
@@ -211,7 +221,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Lobby
+            if (_phase != GamePhase.Lobby
                 || connectionId != WhiteConnectionId 
                 || BlackConnectionId is null 
                 || _timeSettings is null 
@@ -270,10 +280,13 @@ public sealed class ChessRoom
 
             return new GameSnapshot(
                 roomId,
-                _phase == RoomPhase.Playing,
                 time,
-                Game.Board.MoveHistory.ToArray()
-            );
+                Game.Board.MoveHistory.ToArray(),
+                _gameNumber,
+                _phase,
+                _gameResult,
+                _clock?.GetSnapshot());
+
         }
     }
 
@@ -293,7 +306,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Playing || ColorOf(connectionId) is not { } loser)
+            if (_phase != GamePhase.Playing || ColorOf(connectionId) is not { } loser)
                 return null;
 
             return FinishLocked(new GameResult(Opposite(loser), GameEndReason.Resignation));
@@ -306,7 +319,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Playing 
+            if (_phase != GamePhase.Playing 
                 ||                
                 _drawOfferedBy is not null)
                 return null;
@@ -330,7 +343,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Playing 
+            if (_phase != GamePhase.Playing 
                 ||               
                 _drawOfferedBy is null)
                 return null;
@@ -349,7 +362,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Playing 
+            if (_phase != GamePhase.Playing 
                 ||                
                 _drawOfferedBy is null)
                 return false;
@@ -370,7 +383,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Finished ||
+            if (_phase != GamePhase.Finished ||
                 _rematchOfferedBy is not null)
                 return null;
 
@@ -394,7 +407,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Finished 
+            if (_phase != GamePhase.Finished 
                 || _rematchOfferedBy is null 
                 || _timeSettings is null)
                 return null;
@@ -413,7 +426,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            if (_phase != RoomPhase.Finished ||
+            if (_phase != GamePhase.Finished ||
                 _rematchOfferedBy is null ||
                 _timeSettings is null)
                 return false;
@@ -442,7 +455,7 @@ public sealed class ChessRoom
         _gameResult = null;
         _drawOfferedBy = null;
         _rematchOfferedBy = null;
-        _phase = RoomPhase.Playing;
+        _phase = GamePhase.Playing;
         _clock.Start();        
         _gameNumber++;
 
@@ -453,7 +466,7 @@ public sealed class ChessRoom
     // Единственное место, где партия заканчивается. Вызывать только под lock (_sync).
     private GameResult FinishLocked(GameResult result)
     {
-        _phase = RoomPhase.Finished;
+        _phase = GamePhase.Finished;
         _gameResult = result;
         _drawOfferedBy = null;
         _clock?.Stop();

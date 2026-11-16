@@ -5,7 +5,6 @@ using Learning_C_.ViewModels;
 using Learning_C_.Views;
 using Learning_C_.Views.Dialogs;
 using System.ComponentModel;
-using System.Data.Common;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
@@ -29,62 +28,49 @@ namespace Learning_C_
         {   
             InitializeComponent();
             DataContext = new MainWindowViewModel(_chessConnection);
-
-            _chessConnection.MoveAccepted += (from, to) =>
+            // Сервис соединения сам поднимает события в потоке UI,
+            // поэтому Dispatcher в этих обработчиках не нужен.
+            _chessConnection.MoveApplied += async move =>
             {
-                _ = Dispatcher.InvokeAsync(() =>
-                {
-                    //Debug.WriteLine(
-                    //    $"DataContext: {DataContext?.GetType().Name ?? "NULL"}");
-
-                    if (DataContext is MainWindowViewModel vm)                    
-                    {
-                      
-                        vm.Board.ApplyServerMove(from, to);
-                    }
-                });
+                if (DataContext is MainWindowViewModel vm)
+                    await vm.Board.ApplyServerMoveAsync(move);
             };
 
-            _chessConnection.ClockUpdated += snapshot =>
+            // После обрыва связи могли потеряться ходы, старт или конец партии
+            _chessConnection.Reconnected += async () =>
             {
-                _ = Dispatcher.InvokeAsync(() =>
-                {
-                    if (DataContext is MainWindowViewModel vm &&
-                        vm.Board.SessionMode == GameSessionMode.Online)
-                    {
-                        vm.Board.ApplyClockSnapshot(snapshot);
-                    }
-                });
+                if (DataContext is MainWindowViewModel vm)
+                    await vm.Board.ResyncAsync();
             };
 
             _chessConnection.GameFinished += gameResult =>
             {
-                _ = Dispatcher.InvokeAsync(() =>
+                if (DataContext is MainWindowViewModel vm &&
+                    vm.Board.SessionMode == GameSessionMode.Online)
                 {
-                    if (DataContext is MainWindowViewModel vm &&
-                        vm.Board.SessionMode == GameSessionMode.Online)
-                    {
-                        vm.ApplyGameResult(gameResult);
-                        
-                    }
-                });
+                    vm.ApplyGameResult(gameResult);
+                }
             };
 
-            _chessConnection.DrawOffered += () =>
-            {
-                _ = Dispatcher.InvokeAsync(() =>
-                {
-                    ShowOfferDrawView();
-                });
-            };
+            _chessConnection.DrawOffered += ShowOfferDrawView;
+            _chessConnection.RematchOffered += ShowRematchOfferView;
 
-            _chessConnection.RematchOffered += () =>
-            {
-                _ = Dispatcher.InvokeAsync(() =>
-                {
-                    ShowRematchOfferView();
-                });
-            };
+
+            //_chessConnection.RematchOffered += () =>
+            //{
+            //    _ = Dispatcher.InvokeAsync(() =>
+            //    {
+            //        ShowRematchOfferView();
+            //    });
+            //};
+
+            //// После обрыва связи могли потеряться ходы, старт или конец партии
+            //_chessConnection.Reconnected += async () =>
+            //{
+            //    if (DataContext is MainWindowViewModel vm)
+            //        await vm.Board.ResyncAsync();
+            //};
+
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -127,28 +113,6 @@ namespace Learning_C_
             }
         }
 
-        private async Task SyncClockAsync(MainWindowViewModel vm)
-        {
-            if (_chessConnection.CurrentRoomId is not string roomId)
-                return;
-
-            try
-            {
-                var snapshot = await _chessConnection
-                    .GetClockSnapshotAsync(roomId);
-
-                if (snapshot is not null)
-                {
-                    await Dispatcher.InvokeAsync(() =>
-                        vm.Board.ApplyClockSnapshot(snapshot));
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Clock sync error: {ex.Message}");
-            }
-        }
-
         private void ShowSettingsView()
         {
             if (_vm is not { } vm)
@@ -185,28 +149,39 @@ namespace Learning_C_
             }
         }
 
-        //private void OnGameResultViewClosed(object? sender, EventArgs e)
-        //{
-        //    if (sender is GameResultView gameResultView)
-        //        gameResultView.Closed -= OnGameResultViewClosed;
-        //}
+        // Онлайн: партию начал сервер, номер партии и часы — из его сообщения
+        private void OnSessionReady(GameStartInfo start) =>
+            StartSession(start.Room.TimeControl!, start.GameNumber, start.Clock);
 
-        private void OnSessionReady(GameSessionMode mode, TimeControl tc)
+        // Локально: сервера нет, поэтому нет ни номера партии, ни снимка часов
+        private void OnSessionReadyLocal(TimeControl time) =>
+            StartSession(time, gameNumber: null, clock: null);
+
+        private void StartSession(
+            TimeControl time,
+            int? gameNumber,
+            ClockSnapshot? clock)
         {
             _ = Dispatcher.InvokeAsync(() =>
             {
                 if (_vm is not { } vm)
                     return;
 
+                GameSessionMode mode = gameNumber is null
+                    ? GameSessionMode.Local
+                    : GameSessionMode.Online;
+
                 vm.Board.Start(
-                    tc.Minutes,
-                    tc.IncrementSeconds,
+                    time.Minutes,
+                    time.IncrementSeconds,
+                    gameNumber,
                     mode);
 
-                vm.ActualSessionState = GameSessionState.Playing;
+                // Часы пришли вместе с GameStarted, отдельный запрос не нужен
+                if (clock is not null)
+                    vm.Board.ApplyClockSnapshot(clock);
 
-                if (mode == GameSessionMode.Online)
-                    _ = SyncClockAsync(vm);
+                vm.ActualSessionState = GameSessionState.Playing;
 
                 UnsubscribeSessionEvents();
 
@@ -222,26 +197,36 @@ namespace Learning_C_
         {
             _ = Dispatcher.InvokeAsync(() =>
             {
-                if (_vm is not { } vm ||
-                    vm.ActualSessionState == GameSessionState.Playing ||
+                if (_vm is not { } vm ||                   
                     snapshot.TimeControl is null)
                     return;
 
                 try
                 {
-                    vm.Board.Start(
-                        snapshot.TimeControl.Minutes,
-                        snapshot.TimeControl.IncrementSeconds,
-                        GameSessionMode.Online);
+                    // На сервере идёт партия, которой у нас на доске нет
+                    if (snapshot.GameNumber != vm.Board.GameNumber)
+                    {
+                        vm.Board.Start(
+                            snapshot.TimeControl.Minutes,
+                            snapshot.TimeControl.IncrementSeconds,
+                            snapshot.GameNumber,
+                            GameSessionMode.Online);
 
-                    vm.Board.RestoreSnapshot(snapshot);
+                        // Позиция, история и часы — всё из одного снимка
+                        vm.Board.RestoreSnapshot(snapshot);
 
-                    vm.ActualSessionState = GameSessionState.Playing;
+                        vm.ActualSessionState = GameSessionState.Playing;
 
-                    _ = SyncClockAsync(vm);
+                        UnsubscribeSessionEvents();
+                        _settingsView?.Close();
+                        _ = vm.CloseGameResultView();
+                    }
 
-                    UnsubscribeSessionEvents();
-                    _settingsView?.Close();
+                    // Партия на сервере уже окончена, а мы об этом не знали.
+                    // ApplyGameResult сам ничего не делает, если результат уже показан.
+                    if (snapshot.Result is not null)
+                        vm.ApplyGameResult(snapshot.Result);
+
                 }
                 catch (Exception ex)
                 {
@@ -377,12 +362,14 @@ namespace Learning_C_
         {
             _vm!.Setup.SessionReady += OnSessionReady;
             _vm.Setup.SessionResumed += OnSessionResumed;
+            _vm.Setup.SessionReadyLocal += OnSessionReadyLocal;
         }
 
         private void UnsubscribeSessionEvents()
         {
             _vm!.Setup.SessionReady -= OnSessionReady;
             _vm.Setup.SessionResumed -= OnSessionResumed;
+            _vm.Setup.SessionReadyLocal -= OnSessionReadyLocal;
         }
 
         private void SubscribeGameEvents()
@@ -390,6 +377,9 @@ namespace Learning_C_
             _vm!.ResignRequestedLocal += OnResignRequestedLocal;
             _vm.GameFinished += OnGameFinished;
             _vm.ShowDrawOfferView += ShowOfferDrawView;
+            // SubscribeGameEvents
+            _vm.Board.SessionOutOfSync += OnSessionResumed;
+
         }
 
         private void UnsubscribeGameEvents()
@@ -397,6 +387,9 @@ namespace Learning_C_
             _vm!.ResignRequestedLocal -= OnResignRequestedLocal;
             _vm.GameFinished -= OnGameFinished;
             _vm.ShowDrawOfferView -= ShowOfferDrawView;
+            // SubscribeGameEvents
+            _vm.Board.SessionOutOfSync -= OnSessionResumed;
+
         }
 
         private async Task DebugClockAsync(string roomId)
@@ -417,6 +410,29 @@ namespace Learning_C_
             catch (Exception ex)
             {
                 Debug.WriteLine(ex.Message);
+            }
+        }
+
+
+        private async Task SyncClockAsync(MainWindowViewModel vm)
+        {
+            if (_chessConnection.CurrentRoomId is not string roomId)
+                return;
+
+            try
+            {
+                var snapshot = await _chessConnection
+                    .GetClockSnapshotAsync(roomId);
+
+                if (snapshot is not null)
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                        vm.Board.ApplyClockSnapshot(snapshot));
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Clock sync error: {ex.Message}");
             }
         }
     }

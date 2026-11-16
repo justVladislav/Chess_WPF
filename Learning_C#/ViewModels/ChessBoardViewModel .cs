@@ -1,4 +1,5 @@
-﻿using Chess.Core.Models;
+﻿using Chess.Core.AppConstants;
+using Chess.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel; 
 using CommunityToolkit.Mvvm.Input;
 using Learning_C_.Services;
@@ -37,6 +38,15 @@ namespace Learning_C_.ViewModels
         private readonly ChessConnectionService _connection;
         public event Action? ResignRequested;
         public event Action? DrawRequested;
+        private int? _gameNumber;
+
+        // Номер партии, которую показывает доска. null — локальная партия.
+        public int? GameNumber => _gameNumber;
+
+        // Сервер сообщил состояние, которое доска не может применить сама:
+        // идёт другая партия или партия уже окончена. Решает владелец сессии.
+        public event Action<GameSnapshot>? SessionOutOfSync;
+
         public ChessBoardViewModel(ChessConnectionService connection)
         {
             _connection = connection;            
@@ -50,12 +60,15 @@ namespace Learning_C_.ViewModels
         public void Start(
             int min,
             int? sec,
+            int? currentGameNumber,
             GameSessionMode mode = GameSessionMode.Local)
         {
 
             Reset_Game();
 
+            _gameNumber = currentGameNumber;            
             SessionMode = mode;
+
             HistoryPanel = new HistoryPanelViewModel(
             min,
             sec,
@@ -342,20 +355,28 @@ namespace Learning_C_.ViewModels
             HideLegalMoves();
         }
 
-        public void ApplyServerMove(Position from, Position to)
+        public async Task ApplyServerMoveAsync(AppliedMove move)
         {
-            if (SessionMode != GameSessionMode.Online)
-                return;
+            if (_gameNumber is not int currentGame)
+                return;                                   // локальная партия: сервер ею не управляет
 
-            if (!_game.TryMove(from, to))
+            if (move.GameNumber < currentGame)
+                return;                                   // опоздавшее сообщение прошлой партии
+
+            bool expected =
+                move.GameNumber == currentGame &&
+                move.Ply == _game.Board.MoveHistory.Count + 1;
+
+            if (!expected || !_game.TryMove(move.From, move.To))
             {
-                Debug.WriteLine(
-                    $"Failed to apply server move: {from} -> {to}");
+                await ResyncAsync();                      // расхождение: берём состояние у сервера
                 return;
             }
 
             UpdateAfterMove();
+            ApplyClockSnapshot(move.Clock);
         }
+
 
         private bool CanSelectPiece(ChessPiece piece)
         {
@@ -422,7 +443,7 @@ namespace Learning_C_.ViewModels
                     throw new InvalidOperationException(
                         $"Cannot restore move: {move.From} -> {move.To}");
                 }
-            }
+            }       
 
             // Заменяем игру только после успешного Replay
             _game = restoredGame;
@@ -430,6 +451,9 @@ namespace Learning_C_.ViewModels
             HideLegalMoves();
             RefreshCellsFromState();
             RestoreHistory();
+
+            if (snapshot.Clock is not null)
+                ApplyClockSnapshot(snapshot.Clock);
         }
 
         private void RestoreHistory()
@@ -453,6 +477,41 @@ namespace Learning_C_.ViewModels
         {
             HistoryPanel?.ApplyClockSnapshot(snapshot);
         }
+
+        // Взять состояние партии у сервера. Вызывается, когда ход сервера
+        // не сошёлся с доской, и после автоматического переподключения.
+        public async Task ResyncAsync()
+        {
+            if (SessionMode != GameSessionMode.Online ||
+                _connection.CurrentRoomId is not string roomId)
+                return;
+
+            try
+            {
+                GameSnapshot? snapshot =
+                    await _connection.GetGameSnapshotAsync(roomId);
+
+                if (snapshot is null)
+                    return;
+
+                // Та же партия: позицию, историю и часы доска чинит сама
+                if (snapshot.GameNumber == _gameNumber)
+                    RestoreSnapshot(snapshot);
+
+                // Другая партия или партия окончена: это меняет состояние
+                // сессии и окна, поэтому решает тот, кто сессией владеет
+                if (snapshot.GameNumber != _gameNumber || snapshot.Result is not null)
+                    SessionOutOfSync?.Invoke(snapshot);
+            }
+            catch (Exception ex)
+            {
+                // Сеть могла снова пропасть, снимок мог не воспроизвестись.
+                // Доска остаётся прежней; следующая попытка — при следующем
+                // ходе соперника или переподключении.
+                Debug.WriteLine($"Resync failed: {ex.Message}");
+            }
+        }
+
 
     }
 }
