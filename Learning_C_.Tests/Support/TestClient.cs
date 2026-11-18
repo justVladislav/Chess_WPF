@@ -32,7 +32,7 @@ namespace Learning_C_.Tests.Support
         public TestClient(string hubUrl)
         {
             Connection = new ChessConnectionService(hubUrl);
-            Board = new ChessBoardViewModel(Connection);
+            Board = new ChessBoardViewModel(Connection, new FakeDialogService());
 
             Connection.RoomUpdated += info =>
             {

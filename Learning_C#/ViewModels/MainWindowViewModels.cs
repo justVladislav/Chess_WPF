@@ -12,7 +12,7 @@ namespace Learning_C_.ViewModels
 
     public partial class MainWindowViewModel : ObservableObject
     {
-
+        private readonly IDialogService _dialogs;
         public GameSetupViewModel Setup { get; }
         public ChessBoardViewModel Board { get; }
 
@@ -32,10 +32,11 @@ namespace Learning_C_.ViewModels
         [ObservableProperty]
         private GameSettings? _currentGameSettings;
 
-        public MainWindowViewModel(ChessConnectionService connection)
+        public MainWindowViewModel(ChessConnectionService connection, IDialogService dialogs)
         {
+            _dialogs = dialogs;
             Setup = new GameSetupViewModel(connection);
-            Board = new ChessBoardViewModel(connection);
+            Board = new ChessBoardViewModel(connection, dialogs);
 
             GameResult = new GameResultViewModel();
             _connection = connection;
@@ -65,6 +66,11 @@ namespace Learning_C_.ViewModels
                 if (Board.SessionMode == GameSessionMode.Online)
                     ApplyGameResult(result);
             };
+
+            // Предложения соперника теперь тоже обрабатывает ViewModel
+            _connection.DrawOffered += async () => await OnDrawOfferedAsync();
+            _connection.RematchOffered += async () => await OnRematchOfferedAsync();
+
 
             SubscribeSessionEvents();
         }
@@ -104,9 +110,13 @@ namespace Learning_C_.ViewModels
             // Старт любой партии закрывает оба окна, которые могли
             // остаться открытыми: настройки (первая партия) и
             // результат прошлой партии (реванш).
-            CloseSettingsView?.Invoke();
-            _ = CloseGameResultView();
-            
+            //CloseSettingsView?.Invoke();
+            //_ = CloseGameResultView();
+            _dialogs.CloseSettings();
+            _dialogs.CloseGameResult();
+
+
+
         }
 
         private void OnSessionResumed(GameSnapshot snapshot)
@@ -132,8 +142,11 @@ namespace Learning_C_.ViewModels
                     ActualSessionState = GameSessionState.Playing;
 
                     UnsubscribeSessionEvents();
-                    CloseSettingsView?.Invoke();
-                    _ = CloseGameResultView();
+                    //CloseSettingsView?.Invoke();
+                    //_ = CloseGameResultView();
+                    _dialogs.CloseSettings();
+                    _dialogs.CloseGameResult();
+
                 }
 
                 // Партия на сервере уже окончена, а мы об этом не знали.
@@ -181,7 +194,17 @@ namespace Learning_C_.ViewModels
 
             if (Setup.SelectedMode == GameSessionMode.Local)
             {
-                ResignRequestedLocal?.Invoke();
+                // Локальная сдача: раньше победителя вычисляло окно
+                // (ветка Local в OnResignRequested)
+                if (await _dialogs.AskWhoResignsAsync() is PieceColor resigned)
+                {
+                    PieceColor winner = resigned == PieceColor.White
+                        ? PieceColor.Black
+                        : PieceColor.White;
+
+                    ApplyGameResult(new GameResult(winner, GameEndReason.Resignation));
+                }
+
             }
             if (Setup.SelectedMode == GameSessionMode.Online)
             {   
@@ -212,8 +235,11 @@ namespace Learning_C_.ViewModels
         public async Task OnDrawRequested()
         {
             if (Setup.SelectedMode == GameSessionMode.Local)
-            {               
-                ShowDrawOfferView?.Invoke();
+            {
+                // Локальная ничья (ветка Local в OnDrawRequested)
+                if (await _dialogs.ConfirmAsync(ConfirmRequest.DrawOffer))
+                    ApplyGameResult(new GameResult(null, GameEndReason.DrawAgreement));
+
 
             }
             if (Setup.SelectedMode == GameSessionMode.Online)
@@ -258,7 +284,8 @@ namespace Learning_C_.ViewModels
             ActualSessionState = GameSessionState.Finished;
             SubscribeSessionEvents();
             Board.Finish_Game();
-            GameFinished?.Invoke();
+            //GameFinished?.Invoke();
+            _dialogs.ShowGameResult(GameResult);
         }
 
         private async Task ApplyRevancheRequest()
@@ -386,6 +413,52 @@ namespace Learning_C_.ViewModels
                 Setup.StatusText = $"Draw decline failed: {ex.Message}";
             }
         }
+
+        // Ничью предложил соперник по сети
+        private async Task OnDrawOfferedAsync()
+        {
+            bool accepted = await _dialogs.ConfirmAsync(ConfirmRequest.DrawOffer);
+
+            // Пока окно было открыто, партия могла закончиться: время, сдача
+            if (ActualSessionState != GameSessionState.Playing)
+                return;
+
+            if (accepted)
+                await ApplyDrawAsync();
+            else
+                await DeclineDrawAsync();
+        }
+
+        // Реванш предложил соперник по сети
+        private async Task OnRematchOfferedAsync()
+        {
+            bool accepted = await _dialogs.ConfirmAsync(ConfirmRequest.RematchOffer);
+
+            if (ActualSessionState != GameSessionState.Finished)
+                return;                         // реванш уже начался или сессия сменилась
+
+            if (accepted)
+                await ApplyRematchAsync();
+            else
+                await DeclineRematchAsync();
+        }
+
+        // Окно вызывает это один раз при загрузке; ApplyNewGameRequest — вместо
+        // ShowSettingsView?.Invoke()
+        public void ShowSettings()
+        {
+            ActualSessionState = GameSessionState.Setup;
+            _dialogs.ShowSettings(this, OnSettingsClosedByUser);
+        }
+
+        // Раньше это решал OnSettingsViewClosed в окне
+        private void OnSettingsClosedByUser()
+        {
+            // Настройки закрыли, так и не начав партию, — выходим
+            if (ActualSessionState == GameSessionState.Setup)
+                _dialogs.ExitApplication();
+        }
+
 
         private void SubscribeSessionEvents()
         {
