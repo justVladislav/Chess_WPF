@@ -32,6 +32,9 @@ namespace Learning_C_.ViewModels
         { get; } = new();
         private readonly HashSet<PosAndIsAttackedCell> _visibleMoves = new();
         private ChessGame _game = new();
+
+        // Партия окончена: ходить больше нельзя, пока не начнётся следующая
+        private bool _isFinished;
         private readonly ChessConnectionService _connection;
         public event Action? ResignRequested;
         public event Action? DrawRequested;
@@ -65,7 +68,8 @@ namespace Learning_C_.ViewModels
 
             Reset_Game();
 
-            _gameNumber = currentGameNumber;            
+            _isFinished = false;
+            _gameNumber = currentGameNumber;
             SessionMode = mode;
 
             HistoryPanel = new HistoryPanelViewModel(
@@ -87,9 +91,9 @@ namespace Learning_C_.ViewModels
 
         }
 
-        public void Finish_Game()       
+        public void Finish_Game()
         {
-            
+            _isFinished = true;
             HistoryPanel?.Clock?.Stop();
         }
 
@@ -104,10 +108,7 @@ namespace Learning_C_.ViewModels
             {
                 cell.Piece = _game.Board.Squares[
                     cell.Row, cell.Column];
-            }            
-
-            return;
-
+            }
         }
 
         public void InitializeBoard()
@@ -240,9 +241,18 @@ namespace Learning_C_.ViewModels
             if (ChessGame.IsPromotionMove(movingPiece, to) &&
                 _game.GetLegalMoves(from)?.Any(m => m.pos == to) == true)
             {
+                ChessGame gameBeforeDialog = _game;
+
                 promotion = await _dialogs.ChoosePromotionAsync(movingPiece.Color);
                 if (promotion is null)
                     return;                                              // окно закрыли — хода нет
+
+                // Пока окно было открыто, мир мог измениться: партия кончилась
+                // (время, сдача), началась новая или доску пересобрали из снимка.
+                if (_isFinished ||
+                    !ReferenceEquals(gameBeforeDialog, _game) ||
+                    !ReferenceEquals(source.Piece, movingPiece))
+                    return;
             }
 
             if (SessionMode == GameSessionMode.Online)
@@ -388,6 +398,9 @@ namespace Learning_C_.ViewModels
 
         private bool CanSelectPiece(ChessPiece piece)
         {
+            if (_isFinished)
+                return false;
+
             if (piece.Color != _game.SideToMove)
                 return false;
 

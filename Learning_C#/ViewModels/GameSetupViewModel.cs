@@ -20,8 +20,6 @@ public partial class GameSetupViewModel : ObservableObject
     private string? _titleText;
     private string? ConfiguredModeAndTime;
 
-    private GameSettings? gameSettings;
-
     [ObservableProperty]
     private GameSessionMode selectedMode = GameSessionMode.Local;
 
