@@ -1,7 +1,8 @@
-﻿using Chess.Core.Models;
-using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using Chess.Core.AppConstants;
+using Chess.Core.Models;
+using Learning_C_.Tests.Support;
+using Learning_C_.ViewModels;
+ 
 
 namespace Learning_C_.Tests
 {
@@ -42,5 +43,6 @@ namespace Learning_C_.Tests
 
             Assert.Single(game.Board.MoveHistory);
         }
+
     }
 }

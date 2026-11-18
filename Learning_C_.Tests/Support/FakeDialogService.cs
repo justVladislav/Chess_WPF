@@ -6,40 +6,51 @@ namespace Learning_C_.Tests.Support
     // Окна в тестах не нужны: ответы задаёт тест, показы просто записываются.
     public sealed class FakeDialogService : IDialogService
     {
-        public bool ConfirmAnswer { get; set; }
+        // Ответы на вопросы
+        public bool ConfirmAnswer { get; set; } = true;
         public PieceColor? WhoResignsAnswer { get; set; }
         public PieceType? PromotionAnswer { get; set; } = PieceType.Queen;
 
-        public List<string> Calls { get; } = new();
+        // Что ViewModel просила показать
+        public List<ConfirmRequest> Confirms { get; } = new();
+        public GameResultViewModel? ShownResult { get; private set; }
+        public bool SettingsOpen { get; private set; }
+        public bool Exited { get; private set; }
+
+        private Action? _settingsClosedByUser;
 
         public Task<bool> ConfirmAsync(ConfirmRequest request)
         {
-            Calls.Add($"Confirm:{request.Title}");
+            Confirms.Add(request);
             return Task.FromResult(ConfirmAnswer);
         }
 
-        public Task<PieceColor?> AskWhoResignsAsync()
+        public Task<PieceColor?> AskWhoResignsAsync() =>
+            Task.FromResult(WhoResignsAnswer);
+
+        public Task<PieceType?> ChoosePromotionAsync(PieceColor color) =>
+            Task.FromResult(PromotionAnswer);
+
+        public void ShowSettings(MainWindowViewModel settings, Action closedByUser)
         {
-            Calls.Add("AskWhoResigns");
-            return Task.FromResult(WhoResignsAnswer);
+            SettingsOpen = true;
+            _settingsClosedByUser = closedByUser;
         }
 
-        public Task<PieceType?> ChoosePromotionAsync(PieceColor color)
+        public void CloseSettings() => SettingsOpen = false;
+
+        // Тест изображает игрока, который закрыл настройки крестиком
+        public void UserClosesSettings()
         {
-            Calls.Add($"ChoosePromotion:{color}");
-            return Task.FromResult(PromotionAnswer);
+            SettingsOpen = false;
+            _settingsClosedByUser?.Invoke();
         }
 
-        public void ShowSettings(MainWindowViewModel settings, Action closedByUser) =>
-            Calls.Add("ShowSettings");
-
-        public void CloseSettings() => Calls.Add("CloseSettings");
-
-        public void ShowGameResult(GameResultViewModel result) =>
-            Calls.Add("ShowGameResult");
-
-        public void CloseGameResult() => Calls.Add("CloseGameResult");
-
-        public void ExitApplication() => Calls.Add("ExitApplication");
+        public void ShowGameResult(GameResultViewModel result) => ShownResult = result;
+        public void CloseGameResult() => ShownResult = null;
+        public void ExitApplication() => Exited = true;
     }
+
+
+
 }

@@ -209,5 +209,30 @@ namespace Learning_C_.Tests
                           black.ActualSessionState == GameSessionState.Finished,
                     "обе MainWindowViewModel перешли в Finished по GameFinished");
             });
+
+        [Fact]
+        public Task LocalResign_WhiteResigns_BlackWins() =>
+        OnUiAsync(async () =>
+        {
+            var dialogs = new FakeDialogService { WhoResignsAnswer = PieceColor.White };
+            var vm = new MainWindowViewModel(NewConnection(), dialogs);
+
+            vm.ShowSettings();
+            Assert.True(dialogs.SettingsOpen);
+
+            vm.Setup.SelectedMode = GameSessionMode.Local;
+            await vm.ApplySettingsCommand.ExecuteAsync(
+                new GameSettings(GameMode.Blitz, new TimeControl(3, 0)));
+
+            Assert.Equal(GameSessionState.Playing, vm.ActualSessionState);
+            Assert.False(dialogs.SettingsOpen);         
+
+            await vm.OnResignRequested();
+
+            Assert.Equal(GameSessionState.Finished, vm.ActualSessionState);
+            Assert.Same(vm.GameResult, dialogs.ShownResult);
+            Assert.Equal("Black Player Wins", vm.GameResult.WinnerTitle);
+        });
+
     }
 }
