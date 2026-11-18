@@ -71,7 +71,7 @@ namespace Learning_C_.Tests
             var chessAttackMap = new ChessAttackMap(chessBoard.Squares);
             var chessRules = new ChessRules(chessAttackMap);
 
-            chessRules.isWhiteTurn = !chessRules.isWhiteTurn;
+            chessBoard.IsWhiteTurn = !chessBoard.IsWhiteTurn;
 
 
 

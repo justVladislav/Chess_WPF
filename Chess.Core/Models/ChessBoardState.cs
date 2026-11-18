@@ -1,18 +1,24 @@
 ﻿
 namespace Chess.Core.Models
 {
+    public struct CastlingRights
+    {
+        public bool IsWhiteKingMoved { get; set; }
+        public bool IsBlackKingMoved { get; set; }
+        public bool IsBlackLeftRookMoved { get; set; }
+        public bool IsBlackRightRookMoved { get; set; }
+        public bool IsWhiteLeftRookMoved { get; set; }
+        public bool IsWhiteRightRookMoved { get; set; } 
+    }
     public class ChessBoardState 
     {
         public ChessPiece?[,] Squares { get; } = new ChessPiece?[8, 8];
-
         public Dictionary<PieceColor, Position> _kingPositions = new();
-
         public List<ChessMoveRecord> MoveHistory { get; } = new();
-
         public MoveKind currentMoveKind { get; set; } = MoveKind.Normal;
-
         public Position? EnPassantTarget { get; set; }
-
+        public bool IsWhiteTurn { get; set; } = true;
+        public CastlingRights Castling;
 
         private static readonly PieceType[] BackRank =
 {

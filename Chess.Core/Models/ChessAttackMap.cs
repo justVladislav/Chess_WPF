@@ -41,19 +41,6 @@ namespace Chess.Core.Models
             }
 
         }
-        public bool IsKingCheckMate(PieceColor kingColor, ChessBoardState chessBoard)
-        {
-            PieceColor enemyColor = kingColor == PieceColor.White
-                ? PieceColor.Black
-                : PieceColor.White;
-            
-
-            Position kingPosition = chessBoard._kingPositions[kingColor];
-
-            return IsAttacked(kingPosition, enemyColor)
-                    && !HasAnyLegalMove(kingColor, chessBoard);
-        }
-
         public bool HasAnyLegalMove(PieceColor kingColor, ChessBoardState chessBoard)
         {
             if (chessBoard.Squares is null)

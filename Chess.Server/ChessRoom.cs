@@ -130,12 +130,20 @@ public sealed class ChessRoom
 
             if (!moveMade) return null;
 
+            GameResult? result = Game.GetStatus() switch
+            {
+                GameStatus.Checkmate => FinishLocked(new GameResult(playerColor, GameEndReason.Checkmate)),
+                GameStatus.Stalemate => FinishLocked(new GameResult(null, GameEndReason.Stalemate)),
+                _ => null
+            };
+
+            
             return new AppliedMove(_gameNumber,
                         Game.Board.MoveHistory.Count,
                         from,
                         to,
                         _clock.GetSnapshot(),
-                        _gameResult);
+                        result);
 
         }
     }   

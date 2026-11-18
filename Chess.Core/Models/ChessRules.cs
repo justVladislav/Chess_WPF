@@ -3,35 +3,23 @@
 namespace Chess.Core.Models
 {
     public class ChessRules
-    {
-        // Оставлены исходные имена, чтобы не сломать существующие обращения.
-        public bool isWhiteTurn = true;
-        public bool isWhiteCastle = false;
-        public bool isBlackCastle = false;
-        public bool isWhiteKingMoved = false;
-        public bool isBlackKingMoved = false;
-        public bool isBlackLeftRookMoved = false;
-        public bool isBlackRightRookMoved = false;
-        public bool isWhiteLeftRookMoved = false;
-        public bool isWhitekRightRookMoved = false;
-
+    {       
         private readonly ChessAttackMap _chessAttackMap;
-
         public ChessRules(ChessAttackMap chessAttackMap)
         {
             _chessAttackMap = chessAttackMap
                 ?? throw new ArgumentNullException(nameof(chessAttackMap));
         }
 
-        public bool MayPieceMove(ChessPiece? movingPiece)
+        public bool MayPieceMove(ChessPiece? movingPiece, ChessBoardState board)
         {
             return movingPiece is not null &&
-                   (isWhiteTurn == (movingPiece.Color == PieceColor.White));
+                   (board.IsWhiteTurn == (movingPiece.Color == PieceColor.White));
         }
 
-        public void UpdateWhoHasMove()
+        public void UpdateWhoHasMove(ChessBoardState board)
         {
-            isWhiteTurn = !isWhiteTurn;
+            board.IsWhiteTurn = !board.IsWhiteTurn;
         }
 
         // Единая проверка короткой и длинной рокировки для обоих цветов.
@@ -48,12 +36,12 @@ namespace Chess.Core.Models
                 : PieceColor.White;
 
             bool kingMoved = color == PieceColor.White
-                ? isWhiteKingMoved
-                : isBlackKingMoved;
+                ? chessBoard.Castling.IsWhiteKingMoved
+                : chessBoard.Castling.IsBlackKingMoved;
 
             bool rookMoved = color == PieceColor.White
-                ? (kingSide ? isWhitekRightRookMoved : isWhiteLeftRookMoved)
-                : (kingSide ? isBlackRightRookMoved : isBlackLeftRookMoved);
+                ? (kingSide ? chessBoard.Castling.IsWhiteRightRookMoved : chessBoard.Castling.IsWhiteLeftRookMoved)
+                : (kingSide ? chessBoard.Castling.IsBlackRightRookMoved : chessBoard.Castling.IsBlackLeftRookMoved);
 
             if (kingMoved || rookMoved)
                 return false;
@@ -127,7 +115,7 @@ namespace Chess.Core.Models
             // Проверяем очередность хода и что на e1/e8 действительно король.
             if (chessBoard.Squares[row, 4] is not ChessPiece king ||
                 king.Type != PieceType.King || king.Color != color ||
-                !MayPieceMove(king))
+                !MayPieceMove(king, chessBoard))
                 return false;
 
             var attackMap = new ChessAttackMap(chessBoard.Squares);
@@ -145,61 +133,60 @@ namespace Chess.Core.Models
             chessBoard.Squares[row, rookTo] = rook;
 
             if (color == PieceColor.White)
-                isWhiteKingMoved = true;
+                chessBoard.Castling.IsWhiteKingMoved = true;
             else
-                isBlackKingMoved = true;
+                chessBoard.Castling.IsBlackKingMoved = true;
 
             chessBoard._kingPositions[color] = end;
             _chessAttackMap.FillTheMaps(chessBoard.Squares);
 
             // В старом TryMove после успешной рокировки был ранний return.
             // Поэтому ход передаём сопернику здесь. Не переключай его второй раз.
-            UpdateWhoHasMove();
+            UpdateWhoHasMove(chessBoard);
             return true;
         }
 
         // Если ладья была взята на её исходной клетке,
         // соответствующее право рокировки теряется навсегда.
         // Вызывать ДО замены фигуры на целевой клетке.
-        public void RegisterCapturedRook(ChessPiece? capturedPiece, Position at)
+        public void RegisterCapturedRook(ChessPiece? capturedPiece, Position at, ChessBoardState chessBoard)
         {
             if (capturedPiece is not { Type: PieceType.Rook })
                 return;
 
             if (capturedPiece.Color == PieceColor.White)
             {
-                if (at == new Position(7, 0)) isWhiteLeftRookMoved = true;
-                if (at == new Position(7, 7)) isWhitekRightRookMoved = true;
+                if (at == new Position(7, 0)) chessBoard.Castling.IsWhiteLeftRookMoved = true;
+                if (at == new Position(7, 7)) chessBoard.Castling.IsWhiteRightRookMoved = true;
             }
             else
             {
-                if (at == new Position(0, 0)) isBlackLeftRookMoved = true;
-                if (at == new Position(0, 7)) isBlackRightRookMoved = true;
+                if (at == new Position(0, 0)) chessBoard.Castling.IsBlackLeftRookMoved = true;
+                if (at == new Position(0, 7)) chessBoard.Castling.IsBlackRightRookMoved = true;
             }
         }
-
-        // Сохранён старый интерфейс метода, чтобы не менять все места вызова.
-        public void UpdateCastleMoveVariables(Position start)
+      
+        public void UpdateCastleMoveVariables(Position start, ChessBoardState chessBoard)
         {
             switch (start)
             {
                 case { Row: 7, Column: 0 }:
-                    isWhiteLeftRookMoved = true;
+                    chessBoard.Castling.IsWhiteLeftRookMoved = true;
                     break;
                 case { Row: 7, Column: 7 }:
-                    isWhitekRightRookMoved = true;
+                    chessBoard.Castling.IsWhiteRightRookMoved = true;
                     break;
                 case { Row: 0, Column: 0 }:
-                    isBlackLeftRookMoved = true;
+                    chessBoard.Castling.IsBlackLeftRookMoved = true;
                     break;
                 case { Row: 0, Column: 7 }:
-                    isBlackRightRookMoved = true;
+                    chessBoard.Castling.IsBlackRightRookMoved = true;
                     break;
                 case { Row: 7, Column: 4 }:
-                    isWhiteKingMoved = true;
+                    chessBoard.Castling.IsWhiteKingMoved = true;
                     break;
                 case { Row: 0, Column: 4 }:
-                    isBlackKingMoved = true;
+                    chessBoard.Castling.IsBlackKingMoved = true;
                     break;
             }
         }

@@ -149,49 +149,49 @@ namespace Learning_C_
             }
         }
 
-        // Онлайн: партию начал сервер, номер партии и часы — из его сообщения
-        private void OnSessionReady(GameStartInfo start) =>
-            StartSession(start.Room.TimeControl!, start.GameNumber, start.Clock);
+        //// Онлайн: партию начал сервер, номер партии и часы — из его сообщения
+        //private void OnSessionReady(GameStartInfo start) =>
+        //    StartSession(start.Room.TimeControl!, start.GameNumber, start.Clock);
 
-        // Локально: сервера нет, поэтому нет ни номера партии, ни снимка часов
-        private void OnSessionReadyLocal(TimeControl time) =>
-            StartSession(time, gameNumber: null, clock: null);
+        //// Локально: сервера нет, поэтому нет ни номера партии, ни снимка часов
+        //private void OnSessionReadyLocal(TimeControl time) =>
+        //    StartSession(time, gameNumber: null, clock: null);
 
-        private void StartSession(
-            TimeControl time,
-            int? gameNumber,
-            ClockSnapshot? clock)
-        {
-            _ = Dispatcher.InvokeAsync(() =>
-            {
-                if (_vm is not { } vm)
-                    return;
+        //private void StartSession(
+        //    TimeControl time,
+        //    int? gameNumber,
+        //    ClockSnapshot? clock)
+        //{
+        //    _ = Dispatcher.InvokeAsync(() =>
+        //    {
+        //        if (_vm is not { } vm)
+        //            return;
 
-                GameSessionMode mode = gameNumber is null
-                    ? GameSessionMode.Local
-                    : GameSessionMode.Online;
+        //        GameSessionMode mode = gameNumber is null
+        //            ? GameSessionMode.Local
+        //            : GameSessionMode.Online;
 
-                vm.Board.Start(
-                    time.Minutes,
-                    time.IncrementSeconds,
-                    gameNumber,
-                    mode);
+        //        vm.Board.Start(
+        //            time.Minutes,
+        //            time.IncrementSeconds,
+        //            gameNumber,
+        //            mode);
 
-                // Часы пришли вместе с GameStarted, отдельный запрос не нужен
-                if (clock is not null)
-                    vm.Board.ApplyClockSnapshot(clock);
+        //        // Часы пришли вместе с GameStarted, отдельный запрос не нужен
+        //        if (clock is not null)
+        //            vm.Board.ApplyClockSnapshot(clock);
 
-                vm.ActualSessionState = GameSessionState.Playing;
+        //        vm.ActualSessionState = GameSessionState.Playing;
 
-                UnsubscribeSessionEvents();
+        //        UnsubscribeSessionEvents();
 
-                // Старт любой партии закрывает оба окна, которые могли
-                // остаться открытыми: настройки (первая партия) и
-                // результат прошлой партии (реванш).
-                _settingsView?.Close();
-                _ = vm.CloseGameResultView();
-            });
-        }
+        //        // Старт любой партии закрывает оба окна, которые могли
+        //        // остаться открытыми: настройки (первая партия) и
+        //        // результат прошлой партии (реванш).
+        //        _settingsView?.Close();
+        //        _ = vm.CloseGameResultView();
+        //    });
+        //}
 
         private void OnSessionResumed(GameSnapshot snapshot)
         {
@@ -376,8 +376,7 @@ namespace Learning_C_
         {
             _vm!.ResignRequestedLocal += OnResignRequestedLocal;
             _vm.GameFinished += OnGameFinished;
-            _vm.ShowDrawOfferView += ShowOfferDrawView;
-            // SubscribeGameEvents
+            _vm.ShowDrawOfferView += ShowOfferDrawView;          
             _vm.Board.SessionOutOfSync += OnSessionResumed;
 
         }
@@ -386,8 +385,7 @@ namespace Learning_C_
         {
             _vm!.ResignRequestedLocal -= OnResignRequestedLocal;
             _vm.GameFinished -= OnGameFinished;
-            _vm.ShowDrawOfferView -= ShowOfferDrawView;
-            // SubscribeGameEvents
+            _vm.ShowDrawOfferView -= ShowOfferDrawView;           
             _vm.Board.SessionOutOfSync -= OnSessionResumed;
 
         }

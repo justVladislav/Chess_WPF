@@ -2,7 +2,9 @@
 namespace Chess.Core.Models
 {    
 
-    public enum GameEndReason { Checkmate, Stalemate, Resignation, DrawAgreement, Timeout }
+    public enum GameEndReason { Checkmate, Stalemate, Resignation, DrawAgreement, Timeout }  
+    public enum GameStatus { InProgress, Check, Checkmate, Stalemate }
+
     public sealed record GameResult(PieceColor? Winner, GameEndReason Reason)
     {
         public bool IsDraw => Winner is null;
@@ -12,9 +14,26 @@ namespace Chess.Core.Models
     public sealed class ChessGame
     {   
         public ChessBoardState Board { get; }
-        public ChessMoveService MoveService { get; }
-        public ChessAttackMap AttackMap { get; }
-        public ChessRules Rules { get; }
+
+        // Внутренние части ядра. Снаружи правила спрашивают через методы ниже,
+        // чтобы клиент и сервер не повторяли их у себя.
+        private ChessMoveService MoveService { get; }
+        private ChessAttackMap AttackMap { get; }
+        private ChessRules Rules { get; }
+
+        // Чей сейчас ход
+        public PieceColor SideToMove =>
+            Board.IsWhiteTurn ? PieceColor.White : PieceColor.Black;
+
+        // Стоит ли король этого цвета под боем
+        public bool IsInCheck(PieceColor color) =>
+            AttackMap.IsAttacked(
+                Board._kingPositions[color],
+                color == PieceColor.White ? PieceColor.Black : PieceColor.White);
+
+        // Куда может пойти фигура с клетки from — для подсветки ходов
+        public IReadOnlyList<PosAndIsAttackedCell>? GetLegalMoves(Position from) =>
+            MoveService.GetLegalMoves(from, Board);
 
         public ChessGame()
         {
@@ -32,7 +51,7 @@ namespace Chess.Core.Models
                 is not ChessPiece movingPiece)
                 return false;
 
-            if (!Rules.MayPieceMove(movingPiece))
+            if (!Rules.MayPieceMove(movingPiece, Board))
                 return false;
 
             var legalMoves = MoveService.GetLegalMoves(from, Board);
@@ -43,17 +62,13 @@ namespace Chess.Core.Models
 
             // Ход проверен, теперь применяем его
             Rules.RegisterCapturedRook(
-                Board.Squares[to.Row, to.Column], to);
+                Board.Squares[to.Row, to.Column], to, Board);
 
             Board.currentMoveKind = MoveKind.Normal;
             Board.ApplyNormalMoveUnchecked(from, to);
 
-            Rules.UpdateWhoHasMove();
-            Rules.UpdateCastleMoveVariables(from);
-
-            if (movingPiece.Type == PieceType.King)
-                Board._kingPositions[movingPiece.Color] = to;
-
+            Rules.UpdateWhoHasMove(Board);
+            Rules.UpdateCastleMoveVariables(from, Board);
             AttackMap.FillTheMaps(Board.Squares);
 
             return true;
@@ -65,7 +80,7 @@ namespace Chess.Core.Models
                 is not { Type: PieceType.King } king)
                 return false;
 
-            if (!Rules.MayPieceMove(king))
+            if (!Rules.MayPieceMove(king, Board))
                 return false;
 
             if (!Rules.ProceedCastling(Board, from, to))
@@ -82,9 +97,7 @@ namespace Chess.Core.Models
                 null,
                 kind);
 
-            Board._kingPositions[king.Color] = to;
             Board.EnPassantTarget = null;
-
             AttackMap.FillTheMaps(Board.Squares);
 
             return true;
@@ -102,7 +115,7 @@ namespace Chess.Core.Models
                 is not ChessPiece piece)
                 return false;
 
-            if (!Rules.MayPieceMove(piece))
+            if (!Rules.MayPieceMove(piece, Board))
                 return false;
 
             bool isCastling =
@@ -115,6 +128,32 @@ namespace Chess.Core.Models
                 ? TryCastle(from, to)
                 : TryNormalMove(from, to);
         }
+
+        public GameStatus GetStatus()
+        {
+            PieceColor side = SideToMove;
+
+            bool inCheck = IsInCheck(side);
+            bool hasMoves = AttackMap.HasAnyLegalMove(side, Board);
+
+            return (inCheck, hasMoves) switch
+            {
+                (true, false) => GameStatus.Checkmate,
+                (false, false) => GameStatus.Stalemate,
+                (true, true) => GameStatus.Check,
+                _ => GameStatus.InProgress
+            };
+        }
+
+        private static bool IsPromotionMove(
+        ChessPiece piece,
+        Position target)
+        {
+            return piece.Type == PieceType.Pawn 
+                && target.Row == (piece.Color 
+                == PieceColor.White ? 0 : 7);
+        }
+
 
     }
 }

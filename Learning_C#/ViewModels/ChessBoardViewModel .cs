@@ -31,13 +31,10 @@ namespace Learning_C_.ViewModels
         { get; } = new();
         private readonly HashSet<PosAndIsAttackedCell> _visibleMoves = new();
         private ChessGame _game = new();
-        public ChessBoardState chessBoardState => _game.Board;
-        public ChessAttackMap chessAttackMap => _game.AttackMap;
-        public ChessMoveService chessMoveService => _game.MoveService;
-        public ChessRules chessRules => _game.Rules;
         private readonly ChessConnectionService _connection;
         public event Action? ResignRequested;
         public event Action? DrawRequested;
+        public event Action<GameResult>? GameEnded;
         private int? _gameNumber;
 
         // Номер партии, которую показывает доска. null — локальная партия.
@@ -103,7 +100,7 @@ namespace Learning_C_.ViewModels
         {
             foreach (var cell in ChessBoardCells)
             {
-                cell.Piece = chessBoardState.Squares[
+                cell.Piece = _game.Board.Squares[
                     cell.Row, cell.Column];
             }            
 
@@ -130,7 +127,7 @@ namespace Learning_C_.ViewModels
                             ? Brushes.SaddleBrown
                             : Brushes.Bisque,
 
-                        Piece = chessBoardState.Squares[row, col]
+                        Piece = _game.Board.Squares[row, col]
 
                     };
 
@@ -228,7 +225,7 @@ namespace Learning_C_.ViewModels
         ChessCellViewModel source,
         ChessCellViewModel target)
         {
-            if (source.Piece is not ChessPiece)
+            if (source.Piece is not ChessPiece movingPiece)
                 return;
 
             var from = new Position(source.Row, source.Column);
@@ -260,11 +257,22 @@ namespace Learning_C_.ViewModels
             // Local
             if (_game.TryMove(from, to))
             {
-                UpdateAfterMove();
+                UpdateAfterMove();                
+
+                GameResult? result = _game.GetStatus() switch
+                {
+                    GameStatus.Checkmate => new GameResult(movingPiece.Color, GameEndReason.Checkmate),
+                    GameStatus.Stalemate => new GameResult(null, GameEndReason.Stalemate),
+                    _ => null
+                };
+
+                if (result is not null)
+                    GameEnded?.Invoke(result);
+
             }
         }
 
-        private void CheckIfKingCheckMateAndUpdateHighlight()
+        private void UpdateCheckHighlight()
         {
             // Убираем предыдущую подсветку шаха
             foreach (var cell in ChessBoardCells)
@@ -272,35 +280,21 @@ namespace Learning_C_.ViewModels
                 cell.IsChecked = false;
             }
 
-            // Проверяем обоих королей
+            // Есть ли шах, решает ядро; доска только подсвечивает короля
             foreach (var kingColor in new[]
             {
                     PieceColor.White,
                     PieceColor.Black
             })
             {
+                if (!_game.IsInCheck(kingColor))
+                    continue;
+
                 var kingCell = ChessBoardCells.FirstOrDefault(c =>
                     c.Piece is { Type: PieceType.King } king &&
                     king.Color == kingColor);
 
-                if (kingCell is null)
-                    continue;
-
-
-                var enemyColor = kingColor == PieceColor.White
-                                            ? PieceColor.Black
-                                            : PieceColor.White;
-
-
-                if (chessAttackMap.IsAttacked(chessBoardState._kingPositions[kingColor], enemyColor))
-                {
-                    kingCell.IsChecked = true;
-
-                    if (chessAttackMap.IsKingCheckMate(kingColor, chessBoardState))
-                    {
-                        MessageBox.Show("Game Over");
-                    }
-                }
+                kingCell?.IsChecked = true;
             }
         }
 
@@ -310,9 +304,7 @@ namespace Learning_C_.ViewModels
             HideLegalMoves();
             _visibleMoves.Clear();
 
-            var moves = chessMoveService.GetLegalMoves(
-                selectedPosition,
-                chessBoardState);
+            var moves = _game.GetLegalMoves(selectedPosition);
 
             if (moves is not null && moves.Count > 0)
             {
@@ -372,15 +364,19 @@ namespace Learning_C_.ViewModels
                 await ResyncAsync();                      // расхождение: берём состояние у сервера
                 return;
             }
-
+     
             UpdateAfterMove();
             ApplyClockSnapshot(move.Clock);
+
+            if (move.Result is not null)
+                GameEnded?.Invoke(move.Result);
+
         }
 
 
         private bool CanSelectPiece(ChessPiece piece)
         {
-            if (!chessRules.MayPieceMove(piece))
+            if (piece.Color != _game.SideToMove)
                 return false;
 
             if (SessionMode == GameSessionMode.Online)
@@ -413,7 +409,7 @@ namespace Learning_C_.ViewModels
 
             ClearSelection();
 
-            CheckIfKingCheckMateAndUpdateHighlight();
+            UpdateCheckHighlight();
 
             HistoryPanel?.Clock?.SwitchPlayer();
         }

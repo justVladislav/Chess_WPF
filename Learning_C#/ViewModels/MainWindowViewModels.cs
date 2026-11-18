@@ -23,9 +23,11 @@ namespace Learning_C_.ViewModels
         public event Action? GameFinished;
         public event Action? ShowDrawOfferView;
         public event Action? ResignRequestedLocal;
-        public event Action? ShowSettingsView;      
+        public event Action? ShowSettingsView;    
         public event Action? CloseGameResultRequested;
-        public GameSessionState? ActualSessionState;
+
+        [ObservableProperty]
+        private GameSessionState? _actualSessionState;
         private ChessConnectionService _connection;
 
         [ObservableProperty]
@@ -47,9 +49,10 @@ namespace Learning_C_.ViewModels
                 => await ApplyRevancheRequest();
             GameResult.OnNewGameRequested += async ()
                 => await ApplyNewGameRequest();
-
-
+            Board.GameEnded += ApplyGameResult;
         }
+
+
 
         [RelayCommand]
         private async Task ApplySettingsAsync(GameSettings? settings)
