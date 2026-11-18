@@ -47,6 +47,9 @@ namespace Learning_C_
             _vm = vm;
 
 
+            // Доска спрашивает фигуру для превращения, окно показывает диалог
+            _vm.Board.ChoosePromotion = ShowPromotionPieceView;
+
             _vm.ShowSettingsView += () =>
             {
                 ShowSettingsView();
@@ -234,11 +237,21 @@ namespace Learning_C_
             });
         }
 
+        private PieceType? ShowPromotionPieceView(PieceColor color)
+        {
+            var dialog = new PiecePromotionView(color)
+            {
+                Owner = this
+            };
+
+            return dialog.ShowDialog() == true ? dialog.SelectedPiece : null;
+        }
+
         private void SubscribeGameEvents()
         {
             _vm!.ResignRequestedLocal += OnResignRequestedLocal;
             _vm.GameFinished += OnGameFinished;
-            _vm.ShowDrawOfferView += ShowOfferDrawView;          
+            _vm.ShowDrawOfferView += ShowOfferDrawView;           
 
         }
 

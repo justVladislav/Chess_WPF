@@ -43,6 +43,11 @@ namespace Chess.Core.Models
             string from = ToSquare(move.From);
             string to = ToSquare(move.To);
 
+            // Превращение дописывается в конце, как в обычной нотации: e7->e8=Q
+            string promotion = move.PromotedTo is PieceType promoted
+                ? $"={PieceToChar(promoted, move.Color)}"
+                : "";
+
             if (move.CapturedPiece is PieceType captured)
             {
                 PieceColor enemy = move.Color == PieceColor.White
@@ -51,10 +56,10 @@ namespace Chess.Core.Models
 
                 char victim = PieceToChar(captured, enemy);
 
-                return $"{piece}{from}X{victim}{to}";
+                return $"{piece}{from}X{victim}{to}{promotion}";
             }
 
-            return $"{piece}{from}->{to}";
+            return $"{piece}{from}->{to}{promotion}";
         }
     }
 }

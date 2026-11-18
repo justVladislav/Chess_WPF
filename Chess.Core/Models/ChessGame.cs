@@ -45,7 +45,7 @@ namespace Chess.Core.Models
             Rules = new ChessRules(AttackMap);
         }
 
-        public bool TryNormalMove(Position from, Position to)
+        public bool TryNormalMove(Position from, Position to, PieceType? promotion = null)
         {
             if (Board.Squares[from.Row, from.Column]
                 is not ChessPiece movingPiece)
@@ -60,12 +60,21 @@ namespace Chess.Core.Models
                 !legalMoves.Any(m => m.pos == to))
                 return false;
 
+            bool needsPromotion = IsPromotionMove(movingPiece, to);
+
+            if (needsPromotion != promotion.HasValue)
+                return false;
+
+            if (promotion is not (null or PieceType.Queen or PieceType.Rook
+                                  or PieceType.Bishop or PieceType.Knight))
+                return false;
+
             // Ход проверен, теперь применяем его
             Rules.RegisterCapturedRook(
                 Board.Squares[to.Row, to.Column], to, Board);
 
             Board.currentMoveKind = MoveKind.Normal;
-            Board.ApplyNormalMoveUnchecked(from, to);
+            Board.ApplyNormalMoveUnchecked(from, to, promotion);
 
             Rules.UpdateWhoHasMove(Board);
             Rules.UpdateCastleMoveVariables(from, Board);
@@ -103,7 +112,7 @@ namespace Chess.Core.Models
             return true;
         }
 
-        public bool TryMove(Position from, Position to)
+        public bool TryMove(Position from, Position to, PieceType? promotion = null)
         {
             if (from.Row is < 0 or > 7 ||
                 from.Column is < 0 or > 7 ||
@@ -126,7 +135,7 @@ namespace Chess.Core.Models
 
             return isCastling
                 ? TryCastle(from, to)
-                : TryNormalMove(from, to);
+                : TryNormalMove(from, to, promotion);
         }
 
         public GameStatus GetStatus()
@@ -145,7 +154,7 @@ namespace Chess.Core.Models
             };
         }
 
-        private static bool IsPromotionMove(
+        public static bool IsPromotionMove(
         ChessPiece piece,
         Position target)
         {
@@ -153,7 +162,6 @@ namespace Chess.Core.Models
                 && target.Row == (piece.Color 
                 == PieceColor.White ? 0 : 7);
         }
-
 
     }
 }

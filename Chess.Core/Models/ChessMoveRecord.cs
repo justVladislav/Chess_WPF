@@ -17,7 +17,8 @@ namespace Chess.Core.Models
         PieceType Piece,
         PieceColor Color,
         PieceType? CapturedPiece,
-        MoveKind Kind
+        MoveKind Kind,
+        PieceType? PromotedTo
     );
 
     public sealed record AppliedMove(
@@ -26,6 +27,7 @@ namespace Chess.Core.Models
     Position From,
     Position To,
     ClockSnapshot Clock,
-    GameResult? Result);     // не null, если этим ходом партия закончилась
+    GameResult? Result,          // не null, если этим ходом партия закончилась
+    PieceType? Promotion = null); // не null, если пешка превратилась
 
 }

@@ -33,13 +33,14 @@ namespace Chess.Server
         public async Task<bool> MakeMove(
             string roomId,
             Position from,
-            Position to)
+            Position to,
+            PieceType? promotion = null)
         {
 
             if (FindRoom(ref roomId) is not { } room)
                 return false;
 
-            AppliedMove? move = room.TryMakeMove(Context.ConnectionId, from, to);
+            AppliedMove? move = room.TryMakeMove(Context.ConnectionId, from, to, promotion);
 
             if (move is null)
                 return false;

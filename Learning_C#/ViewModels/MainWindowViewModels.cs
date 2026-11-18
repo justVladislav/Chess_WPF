@@ -51,7 +51,6 @@ namespace Learning_C_.ViewModels
             Board.GameEnded += ApplyGameResult;
             Board.SessionOutOfSync += OnSessionResumed;
 
-
             // Сервис соединения сам поднимает события в потоке UI,
             // поэтому Dispatcher в этих обработчиках не нужен.
             _connection.MoveApplied += async move =>
@@ -356,8 +355,7 @@ namespace Learning_C_.ViewModels
                 bool accepted = await _connection.TryAcceptRematchAsync(roomId);
 
                 if (!accepted)
-                    Setup.StatusText = "Server rejected an offered Rematch";
- 
+                    Setup.StatusText = "Server rejected an offered Rematch"; 
 
             }
             catch (Exception ex)

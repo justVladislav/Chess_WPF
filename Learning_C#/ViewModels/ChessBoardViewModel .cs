@@ -34,6 +34,7 @@ namespace Learning_C_.ViewModels
         private readonly ChessConnectionService _connection;
         public event Action? ResignRequested;
         public event Action? DrawRequested;
+        public Func<PieceColor, PieceType?>? ChoosePromotion { get; set; }
         public event Action<GameResult>? GameEnded;
         private int? _gameNumber;
 
@@ -233,6 +234,16 @@ namespace Learning_C_.ViewModels
 
             HideLegalMoves();
 
+            PieceType? promotion = null;
+
+            if (ChessGame.IsPromotionMove(movingPiece, to) &&
+                _game.GetLegalMoves(from)?.Any(m => m.pos == to) == true)
+            {
+                promotion = ChoosePromotion?.Invoke(movingPiece.Color);   // ShowDialog — синхронно
+                if (promotion is null)
+                    return;                                              // окно закрыли — хода нет
+            }
+
             if (SessionMode == GameSessionMode.Online)
             {
                 if (_connection.CurrentRoomId is not string roomId)
@@ -241,7 +252,7 @@ namespace Learning_C_.ViewModels
                 try
                 {
                     bool accepted = await _connection.SendMoveAsync(
-                        roomId, from, to);
+                        roomId, from, to, promotion);
 
                     if (!accepted)
                         Debug.WriteLine("Server rejected move");
@@ -255,8 +266,8 @@ namespace Learning_C_.ViewModels
             }
 
             // Local
-            if (_game.TryMove(from, to))
-            {
+            if (_game.TryMove(from, to, promotion))
+            {   
                 UpdateAfterMove();                
 
                 GameResult? result = _game.GetStatus() switch
@@ -359,7 +370,7 @@ namespace Learning_C_.ViewModels
                 move.GameNumber == currentGame &&
                 move.Ply == _game.Board.MoveHistory.Count + 1;
 
-            if (!expected || !_game.TryMove(move.From, move.To))
+            if (!expected || !_game.TryMove(move.From, move.To, move.Promotion))
             {
                 await ResyncAsync();                      // расхождение: берём состояние у сервера
                 return;
@@ -427,8 +438,8 @@ namespace Learning_C_.ViewModels
                             move.From, move.To),
 
                     MoveKind.Promotion
-                        => throw new NotSupportedException(
-                            "Promotion replay is not implemented"),
+                        => restoredGame.TryNormalMove(
+                        move.From, move.To, move.PromotedTo),
 
                     _ => restoredGame.TryNormalMove(
                         move.From, move.To)

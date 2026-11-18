@@ -91,10 +91,11 @@ namespace Learning_C_.Services
         public Task<bool> SendMoveAsync(
             string roomId,
             Position from,
-            Position to)
+            Position to,
+            PieceType? promotion = null)
         {
             return _connection.InvokeAsync<bool>(
-                "MakeMove", roomId, from, to);
+                "MakeMove", roomId, from, to, promotion);
         }
 
         public Task<string> CreateRoomAsync()

@@ -77,7 +77,7 @@ namespace Chess.Core.Models
                 }
             }
         }
-        public void ApplyNormalMoveUnchecked(Position from, Position to)
+        public void ApplyNormalMoveUnchecked(Position from, Position to, PieceType? promotion = null)
         {
             if (Squares[from.Row, from.Column] is not ChessPiece movingPiece)
                 return;
@@ -105,13 +105,28 @@ namespace Chess.Core.Models
             {
                 capturedPieceType = Squares[to.Row, to.Column]?.Type;
             }
-            
+
+            if (promotion is not null)
+                currentMoveKind = MoveKind.Promotion;
+
+            // В истории ход остаётся ходом пешки, выбранная фигура — в PromotedTo
             AddMoveRecord(from,
                             to,
                             movingPiece.Type,
                             movingPiece.Color,
                             capturedPieceType,
-                            currentMoveKind);
+                            currentMoveKind,
+                            promotion);
+
+            // На доску встаёт уже выбранная фигура
+            if (promotion is PieceType promotedType)
+            {
+                movingPiece = new ChessPiece
+                {
+                    Color = movingPiece.Color,
+                    Type = promotedType
+                };
+            }
 
             // Перемещаем нашу фигуру
             Squares[to.Row, to.Column] = movingPiece;
@@ -162,7 +177,8 @@ namespace Chess.Core.Models
                                   PieceType piece,
                                   PieceColor color,
                                   PieceType? capturedPiece,
-                                  MoveKind kind)
+                                  MoveKind kind,
+                                  PieceType? promotedTo = null)
         {
 
             var record = new ChessMoveRecord(
@@ -171,7 +187,8 @@ namespace Chess.Core.Models
                 piece,
                 color,
                 capturedPiece,
-                kind);
+                kind,
+                promotedTo);
 
             MoveHistory.Add(record);
 

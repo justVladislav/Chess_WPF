@@ -101,7 +101,8 @@ public sealed class ChessRoom
     public AppliedMove? TryMakeMove(
     string connectionId,
     Position from,
-    Position to)
+    Position to,
+    PieceType? promotion = null)
     {
         if (from.Row is < 0 or > 7 ||
             from.Column is < 0 or > 7 ||
@@ -126,7 +127,7 @@ public sealed class ChessRoom
 
             bool moveMade = _clock.TryMakeTimedMove(
                 playerColor.Value,
-                () => Game.TryMove(from, to));
+                () => Game.TryMove(from, to, promotion));
 
             if (!moveMade) return null;
 
@@ -143,7 +144,9 @@ public sealed class ChessRoom
                         from,
                         to,
                         _clock.GetSnapshot(),
-                        result);
+                        result,
+                        promotion
+                        );
 
         }
     }   
