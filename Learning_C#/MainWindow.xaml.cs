@@ -28,49 +28,11 @@ namespace Learning_C_
         {   
             InitializeComponent();
             DataContext = new MainWindowViewModel(_chessConnection);
-            // Сервис соединения сам поднимает события в потоке UI,
-            // поэтому Dispatcher в этих обработчиках не нужен.
-            _chessConnection.MoveApplied += async move =>
-            {
-                if (DataContext is MainWindowViewModel vm)
-                    await vm.Board.ApplyServerMoveAsync(move);
-            };
 
-            // После обрыва связи могли потеряться ходы, старт или конец партии
-            _chessConnection.Reconnected += async () =>
-            {
-                if (DataContext is MainWindowViewModel vm)
-                    await vm.Board.ResyncAsync();
-            };
-
-            _chessConnection.GameFinished += gameResult =>
-            {
-                if (DataContext is MainWindowViewModel vm &&
-                    vm.Board.SessionMode == GameSessionMode.Online)
-                {
-                    vm.ApplyGameResult(gameResult);
-                }
-            };
-
+            // Ходы, переподключение и конец партии обрабатывает ViewModel.
+            // В окне остаются только сообщения, которые открывают окна.
             _chessConnection.DrawOffered += ShowOfferDrawView;
             _chessConnection.RematchOffered += ShowRematchOfferView;
-
-
-            //_chessConnection.RematchOffered += () =>
-            //{
-            //    _ = Dispatcher.InvokeAsync(() =>
-            //    {
-            //        ShowRematchOfferView();
-            //    });
-            //};
-
-            //// После обрыва связи могли потеряться ходы, старт или конец партии
-            //_chessConnection.Reconnected += async () =>
-            //{
-            //    if (DataContext is MainWindowViewModel vm)
-            //        await vm.Board.ResyncAsync();
-            //};
-
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -90,8 +52,11 @@ namespace Learning_C_
                 ShowSettingsView();
             };
 
-            SubscribeGameEvents();
-            SubscribeSessionEvents();
+            // Одна подписка на всё время жизни окна. _settingsView обнуляется
+            // в OnSettingsViewClosed, поэтому закрытые окна не затрагиваются.
+            _vm.CloseSettingsView += () => _settingsView?.Close();
+
+            SubscribeGameEvents();          
             ShowSettingsView();
         }
 
@@ -129,8 +94,7 @@ namespace Learning_C_
 
             _settingsView = settings;
 
-            vm.ActualSessionState = GameSessionState.Setup;
-
+            vm.ActualSessionState = GameSessionState.Setup;           
             settings.Closed += OnSettingsViewClosed;
             settings.ShowDialog();
         }
@@ -144,95 +108,9 @@ namespace Learning_C_
 
             if (_vm?.ActualSessionState == GameSessionState.Setup
                 && !_isClosing)
-            {
+            {   
                 Close();
             }
-        }
-
-        //// Онлайн: партию начал сервер, номер партии и часы — из его сообщения
-        //private void OnSessionReady(GameStartInfo start) =>
-        //    StartSession(start.Room.TimeControl!, start.GameNumber, start.Clock);
-
-        //// Локально: сервера нет, поэтому нет ни номера партии, ни снимка часов
-        //private void OnSessionReadyLocal(TimeControl time) =>
-        //    StartSession(time, gameNumber: null, clock: null);
-
-        //private void StartSession(
-        //    TimeControl time,
-        //    int? gameNumber,
-        //    ClockSnapshot? clock)
-        //{
-        //    _ = Dispatcher.InvokeAsync(() =>
-        //    {
-        //        if (_vm is not { } vm)
-        //            return;
-
-        //        GameSessionMode mode = gameNumber is null
-        //            ? GameSessionMode.Local
-        //            : GameSessionMode.Online;
-
-        //        vm.Board.Start(
-        //            time.Minutes,
-        //            time.IncrementSeconds,
-        //            gameNumber,
-        //            mode);
-
-        //        // Часы пришли вместе с GameStarted, отдельный запрос не нужен
-        //        if (clock is not null)
-        //            vm.Board.ApplyClockSnapshot(clock);
-
-        //        vm.ActualSessionState = GameSessionState.Playing;
-
-        //        UnsubscribeSessionEvents();
-
-        //        // Старт любой партии закрывает оба окна, которые могли
-        //        // остаться открытыми: настройки (первая партия) и
-        //        // результат прошлой партии (реванш).
-        //        _settingsView?.Close();
-        //        _ = vm.CloseGameResultView();
-        //    });
-        //}
-
-        private void OnSessionResumed(GameSnapshot snapshot)
-        {
-            _ = Dispatcher.InvokeAsync(() =>
-            {
-                if (_vm is not { } vm ||                   
-                    snapshot.TimeControl is null)
-                    return;
-
-                try
-                {
-                    // На сервере идёт партия, которой у нас на доске нет
-                    if (snapshot.GameNumber != vm.Board.GameNumber)
-                    {
-                        vm.Board.Start(
-                            snapshot.TimeControl.Minutes,
-                            snapshot.TimeControl.IncrementSeconds,
-                            snapshot.GameNumber,
-                            GameSessionMode.Online);
-
-                        // Позиция, история и часы — всё из одного снимка
-                        vm.Board.RestoreSnapshot(snapshot);
-
-                        vm.ActualSessionState = GameSessionState.Playing;
-
-                        UnsubscribeSessionEvents();
-                        _settingsView?.Close();
-                        _ = vm.CloseGameResultView();
-                    }
-
-                    // Партия на сервере уже окончена, а мы об этом не знали.
-                    // ApplyGameResult сам ничего не делает, если результат уже показан.
-                    if (snapshot.Result is not null)
-                        vm.ApplyGameResult(snapshot.Result);
-
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"Restore failed: {ex.Message}");
-                }
-            });
         }
 
         private void OnResignRequestedLocal()
@@ -272,8 +150,6 @@ namespace Learning_C_
                     Owner = this,
                     DataContext = vm.GameResult
                 };            
-
-                SubscribeSessionEvents();
 
                 void CloseResult() => window.Close();
 
@@ -358,26 +234,11 @@ namespace Learning_C_
             });
         }
 
-        private void SubscribeSessionEvents()
-        {
-            _vm!.Setup.SessionReady += OnSessionReady;
-            _vm.Setup.SessionResumed += OnSessionResumed;
-            _vm.Setup.SessionReadyLocal += OnSessionReadyLocal;
-        }
-
-        private void UnsubscribeSessionEvents()
-        {
-            _vm!.Setup.SessionReady -= OnSessionReady;
-            _vm.Setup.SessionResumed -= OnSessionResumed;
-            _vm.Setup.SessionReadyLocal -= OnSessionReadyLocal;
-        }
-
         private void SubscribeGameEvents()
         {
             _vm!.ResignRequestedLocal += OnResignRequestedLocal;
             _vm.GameFinished += OnGameFinished;
             _vm.ShowDrawOfferView += ShowOfferDrawView;          
-            _vm.Board.SessionOutOfSync += OnSessionResumed;
 
         }
 
@@ -386,7 +247,6 @@ namespace Learning_C_
             _vm!.ResignRequestedLocal -= OnResignRequestedLocal;
             _vm.GameFinished -= OnGameFinished;
             _vm.ShowDrawOfferView -= ShowOfferDrawView;           
-            _vm.Board.SessionOutOfSync -= OnSessionResumed;
 
         }
 

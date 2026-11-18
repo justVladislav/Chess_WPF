@@ -4,9 +4,7 @@ using Chess.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel; 
 using CommunityToolkit.Mvvm.Input;
 using Learning_C_.Services;
-using System.Data.Common;
-using System.Drawing.Printing;
-using System.Reflection.Metadata;
+using System.Diagnostics;
 
 
 namespace Learning_C_.ViewModels
@@ -24,6 +22,7 @@ namespace Learning_C_.ViewModels
         public event Action? ShowDrawOfferView;
         public event Action? ResignRequestedLocal;
         public event Action? ShowSettingsView;    
+        public event Action? CloseSettingsView;    
         public event Action? CloseGameResultRequested;
 
         [ObservableProperty]
@@ -50,9 +49,106 @@ namespace Learning_C_.ViewModels
             GameResult.OnNewGameRequested += async ()
                 => await ApplyNewGameRequest();
             Board.GameEnded += ApplyGameResult;
+            Board.SessionOutOfSync += OnSessionResumed;
+
+
+            // Сервис соединения сам поднимает события в потоке UI,
+            // поэтому Dispatcher в этих обработчиках не нужен.
+            _connection.MoveApplied += async move =>
+                await Board.ApplyServerMoveAsync(move);
+
+            // После обрыва связи могли потеряться ходы, старт или конец партии
+            _connection.Reconnected += async () =>
+                await Board.ResyncAsync();
+
+            _connection.GameFinished += result =>
+            {
+                if (Board.SessionMode == GameSessionMode.Online)
+                    ApplyGameResult(result);
+            };
+
+            SubscribeSessionEvents();
         }
 
+        // Онлайн: партию начал сервер, номер партии и часы — из его сообщения
+        private void OnSessionReady(GameStartInfo start) =>
+            StartSession(start.Room.TimeControl!, start.GameNumber, start.Clock);
 
+        // Локально: сервера нет, поэтому нет ни номера партии, ни снимка часов
+        private void OnSessionReadyLocal(TimeControl time) =>
+            StartSession(time, gameNumber: null, clock: null);
+
+        private void StartSession(
+            TimeControl time,
+            int? gameNumber,
+            ClockSnapshot? clock)
+        {
+
+            GameSessionMode mode = gameNumber is null
+                ? GameSessionMode.Local
+                : GameSessionMode.Online;
+
+            Board.Start(
+                time.Minutes,
+                time.IncrementSeconds,
+                gameNumber,
+                mode);
+
+            // Часы пришли вместе с GameStarted, отдельный запрос не нужен
+            if (clock is not null)
+                Board.ApplyClockSnapshot(clock);
+
+            ActualSessionState = GameSessionState.Playing;
+
+            UnsubscribeSessionEvents();
+
+            // Старт любой партии закрывает оба окна, которые могли
+            // остаться открытыми: настройки (первая партия) и
+            // результат прошлой партии (реванш).
+            CloseSettingsView?.Invoke();
+            _ = CloseGameResultView();
+            
+        }
+
+        private void OnSessionResumed(GameSnapshot snapshot)
+        {
+            // Без контроля времени доску не запустить
+            if (snapshot.TimeControl is null)
+                return;
+
+            try
+            {
+                // На сервере идёт партия, которой у нас на доске нет
+                if (snapshot.GameNumber != Board.GameNumber)
+                {
+                    Board.Start(
+                        snapshot.TimeControl.Minutes,
+                        snapshot.TimeControl.IncrementSeconds,
+                        snapshot.GameNumber,
+                        GameSessionMode.Online);
+
+                    // Позиция, история и часы — всё из одного снимка
+                    Board.RestoreSnapshot(snapshot);
+
+                    ActualSessionState = GameSessionState.Playing;
+
+                    UnsubscribeSessionEvents();
+                    CloseSettingsView?.Invoke();
+                    _ = CloseGameResultView();
+                }
+
+                // Партия на сервере уже окончена, а мы об этом не знали.
+                // ApplyGameResult сам ничего не делает, если результат уже показан.
+                if (snapshot.Result is not null)
+                   ApplyGameResult(snapshot.Result);
+
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Restore failed: {ex.Message}");
+            }
+            
+        }
 
         [RelayCommand]
         private async Task ApplySettingsAsync(GameSettings? settings)
@@ -161,7 +257,7 @@ namespace Learning_C_.ViewModels
 
 
             ActualSessionState = GameSessionState.Finished;
-
+            SubscribeSessionEvents();
             Board.Finish_Game();
             GameFinished?.Invoke();
         }
@@ -291,6 +387,20 @@ namespace Learning_C_.ViewModels
             {
                 Setup.StatusText = $"Draw decline failed: {ex.Message}";
             }
+        }
+
+        private void SubscribeSessionEvents()
+        {
+            Setup.SessionReady += OnSessionReady;
+            Setup.SessionResumed += OnSessionResumed;
+            Setup.SessionReadyLocal += OnSessionReadyLocal;            
+        }
+
+        private void UnsubscribeSessionEvents()
+        {
+            Setup.SessionReady -= OnSessionReady;
+            Setup.SessionResumed -= OnSessionResumed;
+            Setup.SessionReadyLocal -= OnSessionReadyLocal;         
         }
 
 
