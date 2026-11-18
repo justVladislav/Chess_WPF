@@ -18,12 +18,6 @@ namespace Learning_C_.ViewModels
 
         [ObservableProperty]
         private GameResultViewModel _GameResult;
-        public event Action? GameFinished;
-        public event Action? ShowDrawOfferView;
-        public event Action? ResignRequestedLocal;
-        public event Action? ShowSettingsView;    
-        public event Action? CloseSettingsView;    
-        public event Action? CloseGameResultRequested;
 
         [ObservableProperty]
         private GameSessionState? _actualSessionState;
@@ -47,8 +41,7 @@ namespace Learning_C_.ViewModels
                 => await OnDrawRequested();
             GameResult.OnRevancheRequested += async ()
                 => await ApplyRevancheRequest();
-            GameResult.OnNewGameRequested += async ()
-                => await ApplyNewGameRequest();
+            GameResult.OnNewGameRequested += ApplyNewGameRequest;
             Board.GameEnded += ApplyGameResult;
             Board.SessionOutOfSync += OnSessionResumed;
 
@@ -70,7 +63,6 @@ namespace Learning_C_.ViewModels
             // Предложения соперника теперь тоже обрабатывает ViewModel
             _connection.DrawOffered += async () => await OnDrawOfferedAsync();
             _connection.RematchOffered += async () => await OnRematchOfferedAsync();
-
 
             SubscribeSessionEvents();
         }
@@ -110,13 +102,8 @@ namespace Learning_C_.ViewModels
             // Старт любой партии закрывает оба окна, которые могли
             // остаться открытыми: настройки (первая партия) и
             // результат прошлой партии (реванш).
-            //CloseSettingsView?.Invoke();
-            //_ = CloseGameResultView();
             _dialogs.CloseSettings();
             _dialogs.CloseGameResult();
-
-
-
         }
 
         private void OnSessionResumed(GameSnapshot snapshot)
@@ -142,11 +129,8 @@ namespace Learning_C_.ViewModels
                     ActualSessionState = GameSessionState.Playing;
 
                     UnsubscribeSessionEvents();
-                    //CloseSettingsView?.Invoke();
-                    //_ = CloseGameResultView();
                     _dialogs.CloseSettings();
                     _dialogs.CloseGameResult();
-
                 }
 
                 // Партия на сервере уже окончена, а мы об этом не знали.
@@ -182,11 +166,6 @@ namespace Learning_C_.ViewModels
             {
                 await Setup.ConfigureTimeAsync(settings);
             }
-        }
-
-        public async Task CloseGameResultView()
-        {
-            CloseGameResultRequested?.Invoke();
         }
 
         public async Task OnResignRequested()
@@ -284,7 +263,6 @@ namespace Learning_C_.ViewModels
             ActualSessionState = GameSessionState.Finished;
             SubscribeSessionEvents();
             Board.Finish_Game();
-            //GameFinished?.Invoke();
             _dialogs.ShowGameResult(GameResult);
         }
 
@@ -320,12 +298,16 @@ namespace Learning_C_.ViewModels
                 }
             }
         }
-        private async Task ApplyNewGameRequest()
+        // «Новая партия» из окна результата. Локально — обратно к настройкам.
+        // Онлайн новую партию начинает только сервер (через реванш).
+        private void ApplyNewGameRequest()
         {
-            if (Setup.SelectedMode == GameSessionMode.Local)
-            {
-                ShowSettingsView?.Invoke();
-            }
+            if (Setup.SelectedMode != GameSessionMode.Local)
+                return;
+
+            // Сначала убрать результат, чтобы настройки не открылись поверх него
+            _dialogs.CloseGameResult();
+            ShowSettings();
         }
 
         public async Task ApplyDrawAsync()
@@ -443,15 +425,13 @@ namespace Learning_C_.ViewModels
                 await DeclineRematchAsync();
         }
 
-        // Окно вызывает это один раз при загрузке; ApplyNewGameRequest — вместо
-        // ShowSettingsView?.Invoke()
+        // Настройки: при загрузке окна и по «Новой партии» (ApplyNewGameRequest)
         public void ShowSettings()
         {
             ActualSessionState = GameSessionState.Setup;
             _dialogs.ShowSettings(this, OnSettingsClosedByUser);
         }
 
-        // Раньше это решал OnSettingsViewClosed в окне
         private void OnSettingsClosedByUser()
         {
             // Настройки закрыли, так и не начав партию, — выходим

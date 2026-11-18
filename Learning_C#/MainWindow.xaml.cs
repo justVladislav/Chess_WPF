@@ -1,13 +1,9 @@
-﻿using Chess.Core.AppConstants;
-using Chess.Core.Models;
-using Learning_C_.Services;
+﻿using Learning_C_.Services;
 using Learning_C_.ViewModels;
 using Learning_C_.Views;
-using Learning_C_.Views.Dialogs;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Threading;
 
 
 namespace Learning_C_

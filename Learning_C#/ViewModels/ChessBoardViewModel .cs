@@ -35,7 +35,6 @@ namespace Learning_C_.ViewModels
         private readonly ChessConnectionService _connection;
         public event Action? ResignRequested;
         public event Action? DrawRequested;
-        public Func<PieceColor, PieceType?>? ChoosePromotion { get; set; }
         public event Action<GameResult>? GameEnded;
         private int? _gameNumber;
 
@@ -241,7 +240,7 @@ namespace Learning_C_.ViewModels
             if (ChessGame.IsPromotionMove(movingPiece, to) &&
                 _game.GetLegalMoves(from)?.Any(m => m.pos == to) == true)
             {
-                promotion = await _dialogs.ChoosePromotionAsync(movingPiece.Color);//ChoosePromotion?.Invoke(movingPiece.Color);   // ShowDialog — синхронно
+                promotion = await _dialogs.ChoosePromotionAsync(movingPiece.Color);
                 if (promotion is null)
                     return;                                              // окно закрыли — хода нет
             }
