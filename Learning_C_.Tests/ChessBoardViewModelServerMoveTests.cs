@@ -30,7 +30,7 @@ namespace Learning_C_.Tests
                 await using var connection =
                     new ChessConnectionService("http://127.0.0.1:9/chess");
 
-                await test(new ChessBoardViewModel(connection));
+                await test(new ChessBoardViewModel(connection, new FakeDialogService()));
             });
 
         private static AppliedMove Move(

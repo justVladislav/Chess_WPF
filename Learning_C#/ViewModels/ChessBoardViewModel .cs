@@ -21,6 +21,7 @@ namespace Learning_C_.ViewModels
     public partial class ChessBoardViewModel : ObservableObject
     {
 
+        private readonly IDialogService _dialogs;
         private ChessCellViewModel? _selectedCell;
 
         [ObservableProperty]
@@ -34,7 +35,6 @@ namespace Learning_C_.ViewModels
         private readonly ChessConnectionService _connection;
         public event Action? ResignRequested;
         public event Action? DrawRequested;
-        public Func<PieceColor, PieceType?>? ChoosePromotion { get; set; }
         public event Action<GameResult>? GameEnded;
         private int? _gameNumber;
 
@@ -45,8 +45,9 @@ namespace Learning_C_.ViewModels
         // идёт другая партия или партия уже окончена. Решает владелец сессии.
         public event Action<GameSnapshot>? SessionOutOfSync;
 
-        public ChessBoardViewModel(ChessConnectionService connection)
+        public ChessBoardViewModel(ChessConnectionService connection, IDialogService dialogs)
         {
+            _dialogs = dialogs;
             _connection = connection;            
             InitializeBoard();
             UpdatePerspective(PieceColor.White);
@@ -239,7 +240,7 @@ namespace Learning_C_.ViewModels
             if (ChessGame.IsPromotionMove(movingPiece, to) &&
                 _game.GetLegalMoves(from)?.Any(m => m.pos == to) == true)
             {
-                promotion = ChoosePromotion?.Invoke(movingPiece.Color);   // ShowDialog — синхронно
+                promotion = await _dialogs.ChoosePromotionAsync(movingPiece.Color);
                 if (promotion is null)
                     return;                                              // окно закрыли — хода нет
             }

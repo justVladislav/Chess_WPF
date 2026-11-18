@@ -172,8 +172,8 @@ namespace Learning_C_.Tests
                 ChessConnectionService whiteConnection = NewConnection();
                 ChessConnectionService blackConnection = NewConnection();
 
-                var white = new MainWindowViewModel(whiteConnection);
-                var black = new MainWindowViewModel(blackConnection);
+                var white = new MainWindowViewModel(whiteConnection, new FakeDialogService());
+                var black = new MainWindowViewModel(blackConnection, new FakeDialogService());
 
                 await PrepareRoomAsync(white.Setup, black.Setup);
 
