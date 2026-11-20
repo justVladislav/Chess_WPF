@@ -13,19 +13,14 @@ namespace Learning_C_
     /// </summary>
     public partial class MainWindow : Window
     {
-       
-        private readonly ChessConnectionService _chessConnection =
-                new("https://localhost:7001/chess");       
-        private MainWindowViewModel? _vm;
+        private readonly ChessConnectionService _chessConnection;
         private bool _initialized;
         private bool _isClosing;
-        public MainWindow()
-        {   
-            InitializeComponent();
-            // Здесь собирается всё приложение: соединение, окна, ViewModel
-            _vm = new MainWindowViewModel(_chessConnection, new WpfDialogService(this));
-            DataContext = _vm;
 
+        public MainWindow(ChessConnectionService connection)
+        {
+            InitializeComponent();
+            _chessConnection = connection;
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -33,9 +28,10 @@ namespace Learning_C_
             if (_initialized)
                 return;
 
-
             _initialized = true;
-            _vm!.ShowSettings();
+
+            if (DataContext is MainWindowViewModel vm)
+                vm.ShowSettings();
         }
 
         private async void Window_Closing(

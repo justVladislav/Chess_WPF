@@ -92,12 +92,25 @@ public partial class GameSetupViewModel : ObservableObject
 
     public GameSetupViewModel(ChessConnectionService connection)
     {
-        _connection = connection;
-
+        _connection = connection;        
         // Сервис соединения сам поднимает события в потоке UI,
         // поэтому Dispatcher здесь не нужен.
         _connection.RoomUpdated += ApplyRoomInfo;
         _connection.GameStarted += OnGameStarted;
+
+        _connection.DrawDeclined += () =>
+        {
+            string playerTag = PlayerColor == PieceColor.White ? "Black" : "White";
+            StatusText = $"{playerTag} Player has Declined a Draw!";
+
+        };
+
+        _connection.RematchDeclined += () =>
+        {
+            string playerTag = PlayerColor == PieceColor.White ? "Black" : "White";
+            StatusText = $"{playerTag} Player has Declined a Rematch!";
+        };
+
     }
 
     partial void OnSelectedModeChanged(GameSessionMode value)

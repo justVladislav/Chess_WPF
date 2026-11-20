@@ -21,7 +21,14 @@ namespace Learning_C_.Tests
         private static readonly Position D2 = new(6, 3);
         private static readonly Position D4 = new(4, 3);
 
-        private readonly FakeHubEnvironment _env = new();
+        // Время комнат идёт только по команде теста (места гостя, удаление комнат)
+        private readonly ManualTimeProvider _time = new();
+        private readonly FakeHubEnvironment _env;
+
+        public ChessHubTests()
+        {
+            _env = new FakeHubEnvironment(_time);
+        }
 
         // Комната с двумя игроками и настроенным временем, партия ещё не запущена.
         private async Task<string> CreateReadyRoomAsync()
@@ -403,6 +410,176 @@ namespace Learning_C_.Tests
             Assert.Equal(roomId, info.RoomId);
             Assert.True(info.WhiteOnline);
             Assert.False(info.BlackOnline);
+        }
+
+        [Fact]
+        public async Task OnDisconnected_InLobby_GuestSeatStaysTakenButOffline()
+        {
+            string roomId = await CreateReadyRoomAsync();
+
+            await _env.HubFor(Black).OnDisconnectedAsync(null);
+
+            // Хост видит «гость отключился», а не «ждём соперника»
+            ChessRoomInfo info = OnlyMessage<ChessRoomInfo>(
+                White, nameof(IChessClient.RoomUpdated));
+
+            Assert.True(info.HasBlack);
+            Assert.False(info.BlackOnline);
+
+            // Пока место за гостем, третий игрок не входит
+            Assert.Null(await _env.HubFor(Outsider).JoinRoom(roomId));
+        }
+
+        [Fact]
+        public async Task JoinRoom_AfterGuestSeatReleased_ThirdPlayerTakesBlack()
+        {
+            string roomId = await CreateReadyRoomAsync();
+            await _env.HubFor(Black).OnDisconnectedAsync(null);
+
+            Assert.True(_env.Rooms.TryGetRoom(roomId, out ChessRoom? room));
+            _time.Advance(ChessRoom.GuestSeatGrace);
+            Assert.True(room!.TryReleaseAbandonedGuest());
+            _env.ForgetDeliveries();
+
+            RoomJoinResult? third = await _env.HubFor(Outsider).JoinRoom(roomId);
+
+            Assert.NotNull(third);
+            Assert.Equal(PieceColor.Black, third.Color);
+
+            ChessRoomInfo info = OnlyMessage<ChessRoomInfo>(
+                White, nameof(IChessClient.RoomUpdated));
+            Assert.True(info.HasBlack);
+            Assert.True(info.BlackOnline);
+
+            // Новый гость — полноценный участник: хост может начать партию
+            Assert.True(await _env.HubFor(White).StartGame(roomId));
+        }
+
+        // ---------- отказы и встречный реванш (A3) ----------
+
+        [Fact]
+        public async Task DeclineDraw_NotifiesOnlyOfferer()
+        {
+            string roomId = await CreateStartedGameAsync();
+            Assert.True(await _env.HubFor(Black).OfferDraw(roomId));
+            _env.ForgetDeliveries();
+
+            Assert.True(await _env.HubFor(White).DeclineDraw(roomId));
+
+            AssertOnlyMessageWithoutPayload(Black, nameof(IChessClient.DrawDeclined));
+            Assert.Empty(_env.ReceivedBy(White));
+        }
+
+        [Fact]
+        public async Task DeclineDraw_ByOffererOrWithoutOffer_IsRejectedAndSendsNothing()
+        {
+            string roomId = await CreateStartedGameAsync();
+
+            Assert.False(await _env.HubFor(White).DeclineDraw(roomId));
+
+            Assert.True(await _env.HubFor(Black).OfferDraw(roomId));
+            _env.ForgetDeliveries();
+
+            Assert.False(await _env.HubFor(Black).DeclineDraw(roomId));
+            Assert.False(await _env.HubFor(Outsider).DeclineDraw(roomId));
+
+            Assert.Empty(_env.AllDeliveries);
+        }
+
+        [Fact]
+        public async Task OfferDraw_AfterOpponentMoved_CanBeOfferedAgain()
+        {
+            string roomId = await CreateStartedGameAsync();
+            Assert.True(await _env.HubFor(White).MakeMove(roomId, E2, E4));
+            Assert.True(await _env.HubFor(White).OfferDraw(roomId));
+
+            // Ход соперника снимает предложение…
+            Assert.True(await _env.HubFor(Black).MakeMove(roomId, E7, E5));
+            Assert.False(await _env.HubFor(Black).ApplyDraw(roomId));
+            _env.ForgetDeliveries();
+
+            // …и ничью можно предложить снова
+            Assert.True(await _env.HubFor(White).OfferDraw(roomId));
+            AssertOnlyMessageWithoutPayload(Black, nameof(IChessClient.DrawOffered));
+        }
+
+        [Fact]
+        public async Task DeclineRematch_NotifiesOnlyOfferer()
+        {
+            string roomId = await CreateStartedGameAsync();
+            Assert.True(await _env.HubFor(Black).Resign(roomId));
+            Assert.True(await _env.HubFor(Black).OfferRematch(roomId));
+            _env.ForgetDeliveries();
+
+            Assert.True(await _env.HubFor(White).DeclineRematch(roomId));
+
+            AssertOnlyMessageWithoutPayload(Black, nameof(IChessClient.RematchDeclined));
+            Assert.Empty(_env.ReceivedBy(White));
+        }
+
+        [Fact]
+        public async Task DeclineRematch_ByOffererOrWithoutOffer_IsRejectedAndSendsNothing()
+        {
+            string roomId = await CreateStartedGameAsync();
+            Assert.True(await _env.HubFor(Black).Resign(roomId));
+            _env.ForgetDeliveries();
+
+            Assert.False(await _env.HubFor(White).DeclineRematch(roomId));
+
+            Assert.True(await _env.HubFor(Black).OfferRematch(roomId));
+            _env.ForgetDeliveries();
+
+            Assert.False(await _env.HubFor(Black).DeclineRematch(roomId));
+
+            Assert.Empty(_env.AllDeliveries);
+        }
+
+        [Fact]
+        public async Task OfferRematch_FromBothPlayers_BroadcastsGameStartedNumberTwo()
+        {
+            string roomId = await CreateStartedGameAsync();
+            Assert.True(await _env.HubFor(Black).Resign(roomId));
+            Assert.True(await _env.HubFor(Black).OfferRematch(roomId));
+            _env.ForgetDeliveries();
+
+            // Оба нажали «Реванш»: второе нажатие — согласие
+            Assert.True(await _env.HubFor(White).OfferRematch(roomId));
+
+            foreach (string player in new[] { White, Black })
+            {
+                GameStartInfo start = OnlyMessage<GameStartInfo>(
+                    player, nameof(IChessClient.GameStarted));
+
+                Assert.Equal(2, start.GameNumber);
+                Assert.True(start.Room.IsStarted);
+            }
+        }
+
+        [Fact]
+        public async Task OfferRematch_DuringGame_IsRejectedAndSendsNothing()
+        {
+            string roomId = await CreateStartedGameAsync();
+            Assert.True(await _env.HubFor(White).MakeMove(roomId, E2, E4));
+            _env.ForgetDeliveries();
+
+            Assert.False(await _env.HubFor(Black).OfferRematch(roomId));
+            Assert.False(await _env.HubFor(White).OfferRematch(roomId));
+
+            Assert.Empty(_env.AllDeliveries);
+
+            // Партия идёт дальше: ход чёрных принимается
+            Assert.True(await _env.HubFor(Black).MakeMove(roomId, E7, E5));
+        }
+
+        [Fact]
+        public async Task OfferRematch_InLobby_IsRejectedAndSendsNothing()
+        {
+            string roomId = await CreateReadyRoomAsync();
+
+            Assert.False(await _env.HubFor(Black).OfferRematch(roomId));
+            Assert.False(await _env.HubFor(White).OfferRematch(roomId));
+
+            Assert.Empty(_env.AllDeliveries);
         }
     }
 }

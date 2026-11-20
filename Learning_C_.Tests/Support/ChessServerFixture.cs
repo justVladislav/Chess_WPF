@@ -1,6 +1,7 @@
 using Chess.Server;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -20,6 +21,14 @@ namespace Learning_C_.Tests.Support
             var builder = WebApplication.CreateBuilder();
 
             builder.Logging.ClearProviders();
+
+            // В папке тестов лежит appsettings.json — серверный (Kestrel:Endpoints
+            // на 0.0.0.0:7001) или клиентский, смотря какой скопировался последним.
+            // Endpoints из конфигурации перекрывают UseUrls, поэтому тестовый сервер
+            // конфигурацию из файлов не читает вовсе. Пустой источник в памяти
+            // нужен, чтобы UseUrls было куда записать адрес.
+            builder.Configuration.Sources.Clear();
+            builder.Configuration.AddInMemoryCollection();
 
             // Порт 0 — система сама выдаст свободный. Обычный http: сертификат не нужен.
             builder.WebHost.UseUrls("http://127.0.0.1:0");

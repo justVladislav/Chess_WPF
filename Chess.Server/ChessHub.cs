@@ -3,7 +3,9 @@ using Chess.Core.Models;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Chess.Server
-{
+{   
+
+
     public class ChessHub : Hub<IChessClient>
     {
     
@@ -13,12 +15,6 @@ namespace Chess.Server
         {
             _rooms = rooms;
         }
-        //public Task Ping()
-        //{
-        //    return Clients.Caller.SendAsync(
-        //        "Pong",
-        //        "Server connected");
-        //}
 
         private ChessRoom? FindRoom(ref string roomId)
         {
@@ -62,6 +58,9 @@ namespace Chess.Server
             if (FindRoom(ref roomId) is not { } room)
                 return null;
 
+            if (_rooms.IsBoundToOtherRoom(Context.ConnectionId, roomId))
+                return null;
+
             var result = room.TryJoin(
                 Context.ConnectionId,
                 rejoinToken,
@@ -76,6 +75,8 @@ namespace Chess.Server
                 await Groups.RemoveFromGroupAsync(
                     previousConnectionId, roomId);
             }
+
+            _rooms.Bind(Context.ConnectionId, roomId, previousConnectionId);
 
             await Groups.AddToGroupAsync(
                 Context.ConnectionId, roomId);
@@ -138,10 +139,6 @@ namespace Chess.Server
             if (start is null)
                 return false;
 
-            // То же сообщение, что и в AcceptRematch: состояние комнаты,
-            // номер партии и часы приходят клиентам одним пакетом.
-            //await Clients.Group(roomId).SendAsync("GameStarted", start);
-
             await Clients.Group(roomId).
                 GameStarted(start);
 
@@ -151,12 +148,15 @@ namespace Chess.Server
         public override async Task OnDisconnectedAsync(
             Exception? exception)
         {
-            var affectedRooms =
+            var affectedRoom =
                 _rooms.MarkDisconnected(Context.ConnectionId);
 
-            foreach (var (roomId, room) in affectedRooms)
+            if (affectedRoom is not null)
             {
-                var info = room.GetInfo(roomId);
+                var roomId = affectedRoom.Value.RoomId;
+                var info = affectedRoom.Value.Room.GetInfo(roomId);
+
+                affectedRoom.Value.Room.CheckPlayersOnline();
 
                 Console.WriteLine(
                     $"Disconnected from room {roomId}: " +
@@ -168,9 +168,9 @@ namespace Chess.Server
 
                 await Clients.Group(roomId).
                     RoomUpdated(info);
-            }
 
-            await base.OnDisconnectedAsync(exception);
+                await base.OnDisconnectedAsync(exception);
+            }            
         }
 
         public GameSnapshot? GetGameSnapshot(string roomId)
@@ -242,14 +242,19 @@ namespace Chess.Server
             return true;
         }
 
-        public Task<bool> DeclineDraw(string roomId)
+        public async Task<bool> DeclineDraw(string roomId)
         {
             if (FindRoom(ref roomId) is not { } room)
-                return Task.FromResult(false);
+                return false;
 
-            bool declined = room.TryDeclineDraw(Context.ConnectionId);
+            string? offeredFrom = room.TryDeclineDraw(Context.ConnectionId);
 
-            return Task.FromResult(declined);
+            if (offeredFrom is null)
+                return false;
+
+            await Clients.Client(offeredFrom).DrawDeclined();
+
+            return true;
         }
 
         public async Task<bool> OfferRematch(string roomId)
@@ -257,7 +262,16 @@ namespace Chess.Server
             if (FindRoom(ref roomId) is not { } room)
                 return false;
 
-            var opponentId = room.TryOfferRematch(Context.ConnectionId);
+            GameStartInfo? start = null;
+            var opponentId = room.TryOfferRematch(Context.ConnectionId, roomId, out start);
+
+            if(start is not null)
+            {
+                await Clients.Group(roomId).
+                    GameStarted(start);
+
+                return true;
+            }
 
             if (opponentId is null)
                 return false;
@@ -286,14 +300,19 @@ namespace Chess.Server
         }
 
 
-        public Task<bool> DeclineRematch(string roomId)
+        public async Task<bool> DeclineRematch(string roomId)
         {
             if (FindRoom(ref roomId) is not { } room)
-                return Task.FromResult(false);
+                return false;
 
-            bool declined = room.TryDeclineRematch(Context.ConnectionId);
+            string? offeredFrom = room.TryDeclineRematch(Context.ConnectionId);
 
-            return Task.FromResult(declined);
+            if (offeredFrom is null)
+                return false;
+
+            await Clients.Client(offeredFrom).RematchDeclined();
+
+            return true;
 
         }
     }

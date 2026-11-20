@@ -87,7 +87,7 @@ namespace Learning_C_.Tests
             Assert.NotNull(room.TryResign(Black));
 
             // Чёрные предлагают, белые принимают
-            Assert.Equal(White, room.TryOfferRematch(Black));
+            Assert.Equal(White, room.TryOfferRematch(Black, RoomId, out _));
             GameStartInfo? rematch = room.TryAcceptRematch(White, RoomId);
 
             AssertFreshRunningGame(room, rematch, expectedGameNumber: 2);
@@ -108,7 +108,7 @@ namespace Learning_C_.Tests
             // Реванш никто не предлагал
             Assert.Null(room.TryAcceptRematch(White, RoomId));
 
-            Assert.Equal(White, room.TryOfferRematch(Black));
+            Assert.Equal(White, room.TryOfferRematch(Black, RoomId, out _));
 
             // Предложивший не может принять собственное предложение
             Assert.Null(room.TryAcceptRematch(Black, RoomId));

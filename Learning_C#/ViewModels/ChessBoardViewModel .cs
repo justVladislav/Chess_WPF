@@ -72,10 +72,22 @@ namespace Learning_C_.ViewModels
             _gameNumber = currentGameNumber;
             SessionMode = mode;
 
+            // Часы прошлой партии больше не должны ни тикать, ни завершать партию
+            if (HistoryPanel?.Clock is { } oldClock)
+            {
+                oldClock.TimeExpired -= OnLocalTimeExpired;
+                oldClock.Stop();
+            }
+
             HistoryPanel = new HistoryPanelViewModel(
             min,
             sec,
             startClock: mode == GameSessionMode.Local);
+
+            // Локально время считает клиент: флаг упал — партия окончена.
+            // Онлайн результат по времени присылает сервер (ClockWatcher).
+            if (mode == GameSessionMode.Local && HistoryPanel.Clock is { } clock)
+                clock.TimeExpired += OnLocalTimeExpired;
 
             HistoryPanel.ResignRequested += () =>
                 ResignRequested?.Invoke();
@@ -95,12 +107,31 @@ namespace Learning_C_.ViewModels
         {
             _isFinished = true;
             HistoryPanel?.Clock?.Stop();
+
+            // Выбранная фигура и подсветка ходов после конца партии не нужны
+            ClearSelection();
         }
 
         public void Reset_Game()
         {
             _game = new ChessGame();
             RefreshCellsFromState();
+
+            // Выделение, подсветка ходов и шаха прошлой партии
+            ClearSelection();
+            UpdateCheckHighlight();
+        }
+
+        private void OnLocalTimeExpired(PieceColor loser)
+        {
+            if (_isFinished || SessionMode != GameSessionMode.Local)
+                return;
+
+            PieceColor winner = loser == PieceColor.White
+                ? PieceColor.Black
+                : PieceColor.White;
+
+            GameEnded?.Invoke(new GameResult(winner, GameEndReason.Timeout));
         }
         private void RefreshCellsFromState()
         {
@@ -276,7 +307,11 @@ namespace Learning_C_.ViewModels
                 return;
             }
 
-            // Local
+            // Local. Флаг мог упасть между тиками таймера (или пока было
+            // открыто окно превращения) — такой ход уже не считается.
+            if (HistoryPanel?.Clock?.CheckExpired() == true)
+                return;
+
             if (_game.TryMove(from, to, promotion))
             {   
                 UpdateAfterMove();                

@@ -19,7 +19,14 @@ namespace Learning_C_.Models
         private TimeSpan _blackTime;
         public PieceColor _activePlayer = PieceColor.White;
         private bool _serverControlled;
+        private bool _expired;
         private double PlusSeconds;
+
+        // Локальная партия: у игрока кончилось время. Аргумент — проигравший.
+        // В онлайне не поднимается: время там считает сервер (ClockWatcher).
+        public event Action<PieceColor>? TimeExpired;
+
+        public bool IsExpired => _expired;
 
         public ChessClock(int minutes, int?  seconds)
         {
@@ -46,7 +53,7 @@ namespace Learning_C_.Models
 
         public void SwitchPlayer()
         {
-            if (_serverControlled)
+            if (_serverControlled || _expired)
                 return;
 
             _stopwatch.Stop();
@@ -90,7 +97,40 @@ namespace Learning_C_.Models
                 BlackTime = remaining > TimeSpan.Zero
                 ? remaining
                 : TimeSpan.Zero;
-            }               
+            }
+
+            CheckExpired();
+        }
+
+        // Проверить флаг прямо сейчас, не дожидаясь следующего тика.
+        // Доска вызывает это перед локальным ходом: ход, сделанный
+        // после падения флага (между тиками), не должен пройти.
+        // true — время активного игрока вышло (событие поднято один раз).
+        public bool CheckExpired()
+        {
+            if (_serverControlled)
+                return false;
+
+            if (_expired)
+                return true;
+
+            TimeSpan remaining = _activePlayer == PieceColor.White
+                ? _whiteRemaining - _stopwatch.Elapsed
+                : _blackRemaining - _stopwatch.Elapsed;
+
+            if (remaining > TimeSpan.Zero)
+                return false;
+
+            _expired = true;
+
+            if (_activePlayer == PieceColor.White)
+                WhiteTime = TimeSpan.Zero;
+            else
+                BlackTime = TimeSpan.Zero;
+
+            Stop();
+            TimeExpired?.Invoke(_activePlayer);
+            return true;
         }
 
         public void ApplyServerSnapshot(ClockSnapshot snapshot)

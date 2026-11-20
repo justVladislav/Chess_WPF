@@ -112,7 +112,7 @@ namespace Learning_C_.Tests
             Assert.False(finished.IsStarted);
             Assert.Single(finished.Moves);
 
-            Assert.Equal(White, room.TryOfferRematch(Black));
+            Assert.Equal(White, room.TryOfferRematch(Black, RoomId, out _));
             Assert.NotNull(room.TryAcceptRematch(White, RoomId));
 
             GameSnapshot? rematch = room.TryGetSnapshot(White, RoomId);

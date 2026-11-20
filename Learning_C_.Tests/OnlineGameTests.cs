@@ -345,5 +345,63 @@ namespace Learning_C_.Tests
                 Assert.Equal(PieceType.Pawn, move.Piece);
                 Assert.Equal(PieceColor.White, move.Color);
             });
+
+        // ---------- A3: отказы доходят до предложившего ----------
+
+        [Fact]
+        public Task DrawDeclined_ReachesOfferer_AndShowsStatus() =>
+            WithGameAsync(async game =>
+            {
+                // Тот же экземпляр, что живёт в MainWindowViewModel.Setup
+                var blackSetup = new Learning_C_.ViewModels.GameSetupViewModel(game.Black.Connection);
+
+                Assert.True(await game.Black.Connection.TryDrawAsync(game.RoomId));
+                await _ui.WaitUntilAsync(() => game.White.DrawOffers == 1, "DrawOffered у белых");
+
+                Assert.True(await game.White.Connection.TryDeclineDrawOnline(game.RoomId));
+                await _ui.WaitUntilAsync(() => game.Black.DrawDeclines == 1, "DrawDeclined у чёрных");
+
+                Assert.Equal(0, game.White.DrawDeclines);
+                Assert.Contains("Declined a Draw", blackSetup.StatusText);
+            });
+
+        [Fact]
+        public Task RematchDeclined_ReachesOfferer_AndShowsStatus() =>
+            WithGameAsync(async game =>
+            {
+                var blackSetup = new Learning_C_.ViewModels.GameSetupViewModel(game.Black.Connection);
+
+                Assert.True(await game.Black.Connection.TryResignAsync(game.RoomId));
+                await _ui.WaitUntilAsync(() => game.White.Results.Count == 1, "GameFinished");
+
+                Assert.True(await game.Black.Connection.TryOfferRematchAsync(game.RoomId));
+                await _ui.WaitUntilAsync(() => game.White.RematchOffers == 1, "RematchOffered у белых");
+
+                Assert.True(await game.White.Connection.TryDeclineRematchAsync(game.RoomId));
+                await _ui.WaitUntilAsync(() => game.Black.RematchDeclines == 1, "RematchDeclined у чёрных");
+
+                Assert.Equal(0, game.White.RematchDeclines);
+                Assert.Contains("Declined a Rematch", blackSetup.StatusText);
+            });
+
+        [Fact]
+        public Task RematchPressedByBoth_StartsGameTwoOnBothClients() =>
+            WithGameAsync(async game =>
+            {
+                Assert.True(await game.Black.Connection.TryResignAsync(game.RoomId));
+                await _ui.WaitUntilAsync(
+                    () => game.White.Results.Count == 1 && game.Black.Results.Count == 1,
+                    "GameFinished у обоих");
+
+                Assert.True(await game.Black.Connection.TryOfferRematchAsync(game.RoomId));
+                Assert.True(await game.White.Connection.TryOfferRematchAsync(game.RoomId));
+
+                await _ui.WaitUntilAsync(
+                    () => game.White.Starts.Count == 2 && game.Black.Starts.Count == 2,
+                    "GameStarted реванша у обоих");
+
+                Assert.Equal(2, game.White.Starts[1].GameNumber);
+                Assert.Equal(2, game.Black.Starts[1].GameNumber);
+            });
     }
 }

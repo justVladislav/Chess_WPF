@@ -109,24 +109,22 @@
                                Margin="0,0,0,12"/>
 
                     <!-- Winner / Draw -->
+                    <!-- Текст строит GameResultViewModel.Apply по GameEndReason;
+                         окно отвечает только за цвет -->
                     <TextBlock FontSize="26"
                                FontWeight="Bold"
                                TextAlignment="Center"
-                               HorizontalAlignment="Center">
+                               HorizontalAlignment="Center"
+                               Text="{Binding WinnerTitle}">
 
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
-                                <Setter Property="Text"
-                                        Value="Draw by Agreement"/>
-
                                 <Setter Property="Foreground"
                                         Value="#B9C6DA"/>
 
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsDraw}"
                                                  Value="False">
-                                        <Setter Property="Text"
-                                                Value="{Binding WinnerTitle}"/>
                                         <Setter Property="Foreground"
                                                 Value="#FFD68A"/>
                                     </DataTrigger>
@@ -136,28 +134,13 @@
 
                     </TextBlock>
 
-                    <!-- Result Description -->
+                    <!-- Result Description: Checkmate / Resigned / Ran Out of Time / ... -->
                     <TextBlock FontSize="14"
                                Foreground="#B9C6DA"
                                TextAlignment="Center"
                                HorizontalAlignment="Center"
-                               Margin="0,9,0,0">
-
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value=""/>
-
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsDraw}"
-                                                 Value="False">
-                                        <Setter Property="Text"
-                                                Value="Opponent Resigned"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-
-                    </TextBlock>
+                               Margin="0,9,0,0"
+                               Text="{Binding Description}"/>
 
                 </StackPanel>
 

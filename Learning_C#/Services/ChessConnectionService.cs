@@ -24,6 +24,8 @@ namespace Learning_C_.Services
         public event Action<GameResult>? GameFinished;
         public event Action? DrawOffered;
         public event Action? RematchOffered;
+        public event Action? DrawDeclined;
+        public event Action? RematchDeclined;
         // Связь восстановлена, и место в комнате возвращено.
         // За время обрыва клиент мог пропустить любые сообщения.
         public event Action? Reconnected;
@@ -76,6 +78,12 @@ namespace Learning_C_.Services
 
             _connection.On(nameof(IChessClient.DrawOffered),
                 () => Raise(() => DrawOffered?.Invoke()));
+
+            _connection.On(nameof(IChessClient.DrawDeclined),
+                () => Raise(() => DrawDeclined?.Invoke()));
+
+            _connection.On(nameof(IChessClient.RematchDeclined),
+                () => Raise(() => RematchDeclined?.Invoke()));
 
         }
 

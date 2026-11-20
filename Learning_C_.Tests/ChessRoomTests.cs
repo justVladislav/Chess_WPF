@@ -72,7 +72,7 @@ namespace Learning_C_.Tests
             Assert.NotNull(room.TryMakeMove("w", new Position(6, 4), new Position(4, 4)));
             Assert.NotNull(room.TryResign("b"));
 
-            Assert.Equal("w", room.TryOfferRematch("b"));
+            Assert.Equal("w", room.TryOfferRematch("b", "ROOM", out _));
             GameStartInfo? start = room.TryAcceptRematch("w", "ROOM");
 
             Assert.NotNull(start);

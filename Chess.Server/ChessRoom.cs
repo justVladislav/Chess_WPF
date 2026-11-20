@@ -9,6 +9,7 @@ namespace Chess.Server;
 public sealed class ChessRoom
 {
     private readonly object _sync = new();
+    private readonly TimeProvider _time;
     public ChessGame Game { get; private set; } = new();
     public string? WhiteConnectionId { get;  private set; }
     public string? BlackConnectionId { get;  private set; }
@@ -20,7 +21,8 @@ public sealed class ChessRoom
     private GameMode? _configuredMode;
     private PieceColor? _drawOfferedBy;
     private PieceColor? _rematchOfferedBy;
-    private int _gameNumber;  
+    private int _gameNumber;
+    private bool _closed;    
     private GamePhase _phase = GamePhase.Lobby;
     private static PieceColor Opposite(PieceColor color) =>
     color == PieceColor.White ? PieceColor.Black : PieceColor.White;
@@ -28,6 +30,34 @@ public sealed class ChessRoom
     connectionId == WhiteConnectionId ? PieceColor.White :
     connectionId == BlackConnectionId ? PieceColor.Black :
     null;
+
+    // Когда гость отключился в лобби. null — гость в сети, не входил
+    // или ушёл уже после старта (тогда место за ним держится всегда).
+    private DateTimeOffset? _blackLeftAt;
+    private DateTimeOffset? _abandonedSince;
+
+    // Сколько место ушедшего из лобби гостя ждёт его возвращения.
+    // Автопереподключение клиента пробует через 0, 2, 10 и 30 с — всего около 42 с.
+    public static readonly TimeSpan GuestSeatGrace = TimeSpan.FromSeconds(45);
+    // Сколько живёт комната, в которой никого нет: лобби и комната с начатой партией
+    public static readonly TimeSpan LobbyGrace = TimeSpan.FromSeconds(90);
+    public static readonly TimeSpan GameGrace = TimeSpan.FromMinutes(10);
+
+    public ChessRoom(TimeProvider? time = null)
+    {
+        _time = time ?? TimeProvider.System;
+        _abandonedSince = _time.GetUtcNow();
+    }
+
+    public void CheckPlayersOnline()
+    {   
+        lock(_sync)
+        {
+            if (WhiteConnectionId is null 
+                && BlackConnectionId is null)
+            _abandonedSince = _time.GetUtcNow();
+        }        
+    }
 
 
     public RoomJoinResult? TryJoin(
@@ -37,7 +67,9 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
+
             previousConnectionId = null;
+            if (_closed) return null;
 
             // Повторный вызов с того же соединения
             if (WhiteConnectionId == connectionId &&
@@ -68,6 +100,7 @@ public sealed class ChessRoom
                 {
                     previousConnectionId = BlackConnectionId;
                     BlackConnectionId = connectionId;
+                    _blackLeftAt = null;
 
                     return new(
                         PieceColor.Black, _blackToken!, true);
@@ -112,6 +145,7 @@ public sealed class ChessRoom
 
         lock (_sync)
         {
+
             PieceColor? playerColor = ColorOf(connectionId);
 
             if (playerColor is null)
@@ -130,6 +164,9 @@ public sealed class ChessRoom
                 () => Game.TryMove(from, to, promotion));
 
             if (!moveMade) return null;
+
+            if (_drawOfferedBy is { } by && by != playerColor)
+                _drawOfferedBy = null;
 
             GameResult? result = Game.GetStatus() switch
             {
@@ -212,8 +249,8 @@ public sealed class ChessRoom
         {
             return new ChessRoomInfo(
                 roomId,
-                WhiteConnectionId is not null,
-                BlackConnectionId is not null,
+                _whiteToken is not null,
+                _blackToken is not null,
                 _timeSettings is null
                     ? null
                     : new TimeControl(
@@ -263,11 +300,55 @@ public sealed class ChessRoom
             if (BlackConnectionId == connectionId)
             {
                 BlackConnectionId = null;
+
+                // Место гостя освобождается только в лобби: после старта
+                // за ним остаются его фигуры, и вернуться он должен всегда.
+                if (_phase == GamePhase.Lobby)
+                    _blackLeftAt = _time.GetUtcNow();
+
                 return true;
             }
 
             return false;
         }
+    }
+
+    // Освобождает место гостя, если он ушёл из лобби и не вернулся
+    // за grace. true — место освобождено сейчас (ровно один раз),
+    // и игрокам комнаты нужно разослать RoomUpdated.
+    public bool TryReleaseAbandonedGuest()
+    {
+        lock (_sync)
+        {
+            if (_phase != GamePhase.Lobby ||
+                _blackToken is null ||
+                BlackConnectionId is not null ||
+                _blackLeftAt is not { } leftAt ||
+                _time.GetUtcNow() - leftAt < GuestSeatGrace)
+                return false;
+
+            _blackToken = null;
+            _blackLeftAt = null;
+            return true;
+        }
+    }
+
+    public bool TryReleaseAbandonedRoom()
+    {
+        lock (_sync)
+        {
+            TimeSpan grace = _phase == GamePhase.Lobby ? LobbyGrace : GameGrace;
+
+            if (BlackConnectionId is not null
+                || WhiteConnectionId is not null
+                || _abandonedSince is not { } roomEmptySince
+                || _time.GetUtcNow() - roomEmptySince < grace)
+                return false;
+
+            _closed = true;
+            return true;
+        }
+        
     }
 
     public GameSnapshot? TryGetSnapshot(
@@ -369,46 +450,59 @@ public sealed class ChessRoom
         }
     }
 
-    public bool TryDeclineDraw(string connectionId)
+    public string? TryDeclineDraw(string connectionId)
     {
         lock (_sync)
         {
             if (_phase != GamePhase.Playing 
                 ||                
                 _drawOfferedBy is null)
-                return false;
+                return null;
 
             PieceColor? respondingColor = ColorOf(connectionId);
 
             if (respondingColor is null ||
                 respondingColor == _drawOfferedBy)
-                return false;
+                return null;           
+
+            string? opponentId = respondingColor == PieceColor.White
+                                            ? BlackConnectionId
+                                            : WhiteConnectionId;
 
             _drawOfferedBy = null;
 
-            return true;
+            return opponentId;
         }
     }
 
-    public string? TryOfferRematch(string connectionId)
+    public string? TryOfferRematch(string connectionId, string roomId, out GameStartInfo? start)
     {
-        lock (_sync)
+        start = null;
+        lock (_sync) 
         {
-            if (_phase != GamePhase.Finished ||
-                _rematchOfferedBy is not null)
-                return null;
 
+            if (_phase != GamePhase.Finished || _timeSettings is null)
+                return null;
             if (ColorOf(connectionId) is not { } offeredBy)
                 return null;
 
-            string? opponentId = offeredBy == PieceColor.White
-                    ? BlackConnectionId
-                    : WhiteConnectionId;
+            // Встречное предложение — это согласие
+            if (_rematchOfferedBy == Opposite(offeredBy))
+            {
+                start = StartLocked(roomId);
+                return null;
+            }
+            if (_rematchOfferedBy is not null)   // уже предложил сам
+                return null;
+
+            string? opponentId = offeredBy == PieceColor.White 
+                ? BlackConnectionId 
+                : WhiteConnectionId;
 
             if (opponentId is null)
                 return null;
 
-            _rematchOfferedBy = offeredBy;   
+            _rematchOfferedBy = offeredBy;
             return opponentId;
         }
     }
@@ -433,24 +527,28 @@ public sealed class ChessRoom
     }
 
 
-    public bool TryDeclineRematch(string connectionId)
+    public string? TryDeclineRematch(string connectionId)
     {
         lock (_sync)
         {
             if (_phase != GamePhase.Finished ||
                 _rematchOfferedBy is null ||
                 _timeSettings is null)
-                return false;
+                return null;
 
             PieceColor? respondingColor = ColorOf(connectionId);
 
             if (respondingColor is null ||
                 respondingColor == _rematchOfferedBy)
-                return false;
+                return null;
+
+            string? opponentId = respondingColor == PieceColor.White
+                                                    ? BlackConnectionId
+                                                    : WhiteConnectionId;
 
             _rematchOfferedBy = null;
+            return opponentId;
 
-            return true;
         }
     }
 
@@ -484,6 +582,25 @@ public sealed class ChessRoom
         return result;
     }
 
+  
+    public GameResult? TryFinishOnTimeout()
+    {
+        lock (_sync)
+        {
+            if (_phase != GamePhase.Playing || _clock is null)
+                return null;
 
+            ClockSnapshot clock = _clock.GetSnapshot();   // внутри пересчитывает остаток
+
+            if (clock.WhiteMilliseconds > 0 && clock.BlackMilliseconds > 0)
+                return null;
+
+            PieceColor loser = clock.WhiteMilliseconds <= 0
+                ? PieceColor.White
+                : PieceColor.Black;
+
+            return FinishLocked(new GameResult(Opposite(loser), GameEndReason.Timeout));
+        }
+    }
 
 }

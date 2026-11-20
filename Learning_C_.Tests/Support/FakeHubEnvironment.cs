@@ -21,7 +21,13 @@ namespace Learning_C_.Tests.Support
         private readonly HashSet<string> _connections = new();
         private readonly List<Delivery> _deliveries = new();
 
-        public ChessRoomManager Rooms { get; } = new();
+        public ChessRoomManager Rooms { get; }
+
+        // time — часы для комнат; без него комнаты живут по системному времени
+        public FakeHubEnvironment(TimeProvider? time = null)
+        {
+            Rooms = new ChessRoomManager(time);
+        }
 
         public IReadOnlyList<Delivery> AllDeliveries => _deliveries;
 

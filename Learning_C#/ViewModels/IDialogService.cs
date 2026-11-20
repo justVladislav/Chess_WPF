@@ -37,10 +37,8 @@ namespace Learning_C_.ViewModels
         // closedByUser вызывается, только если окно закрыл игрок
         void ShowSettings(MainWindowViewModel settings, Action closedByUser);
         void CloseSettings();
-
         void ShowGameResult(GameResultViewModel result);
         void CloseGameResult();
-
         void ExitApplication();
     }
 }

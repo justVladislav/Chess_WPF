@@ -251,14 +251,8 @@ namespace Learning_C_.ViewModels
                 ActualSessionState != GameSessionState.Playing)
                 return;         
 
-            GameResult.IsDraw = result?.IsDraw;
-
-            if(GameResult.IsDraw != true)
-                GameResult.WinnerTitle =
-                    result?.Winner == PieceColor.White
-                                    ? "White Player Wins"
-                                    : "Black Player Wins";
-
+            // Заголовок и причина (мат, сдача, время, пат, соглашение)
+            GameResult.Apply(result);
 
             ActualSessionState = GameSessionState.Finished;
             SubscribeSessionEvents();
