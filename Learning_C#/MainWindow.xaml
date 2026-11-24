@@ -27,7 +27,18 @@
 
         <!-- Доска -->
         <views:ChessBoard Grid.Column="0"
-                          DataContext="{Binding Board}"/>
+                          DataContext="{Binding Board}">
+            <!-- Без связи доска приглушена; клики отсекает сама ViewModel -->
+            <views:ChessBoard.Style>
+                <Style TargetType="views:ChessBoard">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsOffline}" Value="True">
+                            <Setter Property="Opacity" Value="0.5"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </views:ChessBoard.Style>
+        </views:ChessBoard>
 
         <views:HistoryAndPlayersPanel Grid.Column="1"
                                       DataContext="{Binding Board.HistoryPanel}"/>

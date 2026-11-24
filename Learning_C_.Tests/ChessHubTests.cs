@@ -581,5 +581,51 @@ namespace Learning_C_.Tests
 
             Assert.Empty(_env.AllDeliveries);
         }
+
+        // ---------- новая партия ----------
+
+        [Fact]
+        public async Task AcceptNewGame_SendsLobbyStateThenNewGameAccepted_ToBoth()
+        {
+            string roomId = await CreateStartedGameAsync();
+            Assert.True(await _env.HubFor(Black).Resign(roomId));
+            _env.ForgetDeliveries();
+
+            Assert.True(await _env.HubFor(Black).OfferNewGame(roomId));
+            AssertOnlyMessageWithoutPayload(White, nameof(IChessClient.NewGameOffered));
+            Assert.Empty(_env.ReceivedBy(Black));
+            _env.ForgetDeliveries();
+
+            Assert.True(await _env.HubFor(White).AcceptNewGame(roomId));
+
+            // Порядок важен: клиент открывает настройки по NewGameAccepted,
+            // и к этому моменту он уже должен знать, что время сброшено
+            foreach (string player in new[] { White, Black })
+            {
+                IReadOnlyList<Delivery> received = _env.ReceivedBy(player);
+
+                Assert.Equal(
+                    [nameof(IChessClient.RoomUpdated), nameof(IChessClient.NewGameAccepted)],
+                    received.Select(d => d.Message));
+
+                ChessRoomInfo info = Assert.IsType<ChessRoomInfo>(received[0].Payload);
+                Assert.Null(info.TimeControl);
+                Assert.False(info.IsStarted);
+            }
+        }
+
+        [Fact]
+        public async Task DeclineNewGame_NotifiesOnlyOfferer()
+        {
+            string roomId = await CreateStartedGameAsync();
+            Assert.True(await _env.HubFor(Black).Resign(roomId));
+            Assert.True(await _env.HubFor(Black).OfferNewGame(roomId));
+            _env.ForgetDeliveries();
+
+            Assert.True(await _env.HubFor(White).DeclineNewGame(roomId));
+
+            AssertOnlyMessageWithoutPayload(Black, nameof(IChessClient.NewGameDeclined));
+            Assert.Empty(_env.ReceivedBy(White));
+        }
     }
 }

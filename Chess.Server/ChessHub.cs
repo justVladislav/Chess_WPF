@@ -315,5 +315,57 @@ namespace Chess.Server
             return true;
 
         }
+
+        public async Task<bool> OfferNewGame(string roomId)
+        {
+            if (FindRoom(ref roomId) is not { } room)
+                return false;
+
+
+            string? opponentId = room.TryOfferNewGame(Context.ConnectionId);
+
+            if (opponentId is null) return false;
+
+            await Clients.Client(opponentId).NewGameOffered();
+
+            return true;
+
+
+        }
+
+        public async Task<bool> AcceptNewGame(string roomId)
+        {
+            if (FindRoom(ref roomId) is not { } room)
+                return false;
+
+            bool accepted = room.TryAcceptNewGame(Context.ConnectionId);
+
+            if (!accepted) return false;
+
+            await Clients.Group(roomId).
+                    RoomUpdated(room.GetInfo(roomId));
+
+            await Clients.Group(roomId).NewGameAccepted();
+
+            return true;
+
+
+        }
+
+        public async Task<bool> DeclineNewGame(string roomId)
+        {
+            if (FindRoom(ref roomId) is not { } room)
+                return false;
+
+           string? opponentId = room.TryDeclineNewGame(Context.ConnectionId);
+
+            if (opponentId is null) return false;
+
+            await Clients.Client(opponentId).NewGameDeclined();
+
+            return true;
+
+
+        }
     }
 }

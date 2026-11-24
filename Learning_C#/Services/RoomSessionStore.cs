@@ -48,6 +48,17 @@ public static class RoomSessionStore
             JsonSerializer.Serialize(session));
     }
 
+    // Комнаты больше нет: файл с её токеном не нужен
+    public static void Delete(
+        string roomId,
+        PieceColor color)
+    {
+        string path = GetFilePath(roomId, color);
+
+        if (File.Exists(path))
+            File.Delete(path);
+    }
+
     public static SavedRoomSession? Load(
         string roomId,
         PieceColor color)

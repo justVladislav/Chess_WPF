@@ -1,3 +1,4 @@
+using Chess.Core.AppConstants;
 using Chess.Core.Models;
 using Chess.Server;
 using Learning_C_.Models;
@@ -402,6 +403,43 @@ namespace Learning_C_.Tests
 
                 Assert.Equal(2, game.White.Starts[1].GameNumber);
                 Assert.Equal(2, game.Black.Starts[1].GameNumber);
+            });
+
+        [Fact]
+        public Task NewGame_DeclinedThenAccepted_HostStartsGameTwoWithNewTime() =>
+            WithGameAsync(async game =>
+            {
+                Assert.True(await game.Black.Connection.TryResignAsync(game.RoomId));
+                await _ui.WaitUntilAsync(
+                    () => game.White.Results.Count == 1 && game.Black.Results.Count == 1,
+                    "GameFinished у обоих");
+
+                // Отказ доходит до предложившего
+                Assert.True(await game.Black.Connection.TryOfferNewGameAsync(game.RoomId));
+                await _ui.WaitUntilAsync(() => game.White.NewGameOffers == 1, "NewGameOffered у белых");
+                Assert.True(await game.White.Connection.TryDeclineNewGameAsync(game.RoomId));
+                await _ui.WaitUntilAsync(() => game.Black.NewGameDeclines == 1, "NewGameDeclined у чёрных");
+
+                // Второе предложение принято: оба в лобби, время сброшено
+                Assert.True(await game.Black.Connection.TryOfferNewGameAsync(game.RoomId));
+                await _ui.WaitUntilAsync(() => game.White.NewGameOffers == 2, "второе NewGameOffered");
+                Assert.True(await game.White.Connection.TryAcceptNewGameAsync(game.RoomId));
+                await _ui.WaitUntilAsync(
+                    () => game.White.NewGameAccepts == 1 && game.Black.NewGameAccepts == 1,
+                    "NewGameAccepted у обоих");
+
+                Assert.Null(game.White.RoomUpdates[^1].TimeControl);
+                Assert.Null(game.Black.RoomUpdates[^1].TimeControl);
+
+                Assert.True(await game.White.Connection.ConfigureTimeAsync(
+                    game.RoomId, GameMode.Rapid, 10, 5));
+                Assert.True(await game.White.Connection.StartGameAsync(game.RoomId));
+                await _ui.WaitUntilAsync(
+                    () => game.White.Starts.Count == 2 && game.Black.Starts.Count == 2,
+                    "GameStarted новой партии у обоих");
+
+                Assert.Equal(2, game.Black.Starts[1].GameNumber);
+                Assert.Equal(10, game.Black.Starts[1].Room.TimeControl!.Minutes);
             });
     }
 }

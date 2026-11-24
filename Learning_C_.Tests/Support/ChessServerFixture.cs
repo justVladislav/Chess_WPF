@@ -16,6 +16,10 @@ namespace Learning_C_.Tests.Support
 
         public string HubUrl { get; private set; } = string.Empty;
 
+        // Комнаты сервера: тест может удалить комнату, как это делает ClockWatcher
+        public ChessRoomManager Rooms =>
+            _app!.Services.GetRequiredService<ChessRoomManager>();
+
         public async Task InitializeAsync()
         {
             var builder = WebApplication.CreateBuilder();
