@@ -7,6 +7,9 @@ namespace Chess.Core.Models
         Task GameStarted(GameStartInfo start);
         Task MoveApplied(AppliedMove move);
         Task GameFinished(GameResult result);
+        Task NewGameOffered();
+        Task NewGameAccepted();
+        Task NewGameDeclined();
         Task DrawOffered();
         Task DrawDeclined();
         Task RematchOffered();

@@ -1,4 +1,4 @@
-﻿using Chess.Core.AppConstants;
+using Chess.Core.AppConstants;
 using Chess.Core.Models;
 using System.Diagnostics;
 using System.Security.Cryptography;
@@ -21,6 +21,7 @@ public sealed class ChessRoom
     private GameMode? _configuredMode;
     private PieceColor? _drawOfferedBy;
     private PieceColor? _rematchOfferedBy;
+    private PieceColor? _newGameOfferedBy;
     private int _gameNumber;
     private bool _closed;    
     private GamePhase _phase = GamePhase.Lobby;
@@ -208,8 +209,8 @@ public sealed class ChessRoom
             if (minutes <= 0 || incrementSeconds < 0)
                 return false;
 
-            if (Game.Board.MoveHistory.Count > 0)
-                return false;           
+            //if (Game.Board.MoveHistory.Count > 0)
+            //    return false;           
 
             _timeSettings = new TimeControl(
             minutes,
@@ -483,6 +484,7 @@ public sealed class ChessRoom
 
             if (_phase != GamePhase.Finished || _timeSettings is null)
                 return null;
+
             if (ColorOf(connectionId) is not { } offeredBy)
                 return null;
 
@@ -564,6 +566,7 @@ public sealed class ChessRoom
         _gameResult = null;
         _drawOfferedBy = null;
         _rematchOfferedBy = null;
+        _newGameOfferedBy = null;
         _phase = GamePhase.Playing;
         _clock.Start();        
         _gameNumber++;
@@ -600,6 +603,78 @@ public sealed class ChessRoom
                 : PieceColor.Black;
 
             return FinishLocked(new GameResult(Opposite(loser), GameEndReason.Timeout));
+        }
+    }
+
+    public string? TryOfferNewGame(string connectionId)
+    {
+        lock (_sync)
+        {
+            if (_phase != GamePhase.Finished
+                ||
+                _newGameOfferedBy is not null)
+                return null;
+
+            if (ColorOf(connectionId) is not { } offeredBy)
+                return null;
+
+            string? opponentId = offeredBy == PieceColor.White
+                ? BlackConnectionId
+                : WhiteConnectionId;
+
+            if (opponentId is null)
+                return null;
+
+            _newGameOfferedBy = offeredBy;
+            return opponentId;
+        }
+    }
+
+    public bool TryAcceptNewGame(string connectionId)
+    {
+        lock(_sync)
+        {   
+            if (_phase != GamePhase.Finished
+                ||
+                _newGameOfferedBy is null)
+                return false;
+
+            if (ColorOf(connectionId) is not { } acceptedBy)
+                return false;
+
+            if (acceptedBy == _newGameOfferedBy)
+                return false;
+
+            _newGameOfferedBy = null;
+            _timeSettings = null;
+            _phase = GamePhase.Lobby;
+
+            return true;
+        }
+    }
+
+    public string? TryDeclineNewGame(string connectionId)
+    {
+        lock (_sync)
+        {
+            if (_phase != GamePhase.Finished
+                ||
+                _newGameOfferedBy is null)
+                return null;
+
+            if (ColorOf(connectionId) is not { } declinedBy)
+                return null;
+
+            if (declinedBy == _newGameOfferedBy)
+                return null;
+
+            _newGameOfferedBy = null;
+
+            string? opponentId = declinedBy == PieceColor.White
+                                        ? BlackConnectionId
+                                        : WhiteConnectionId;
+
+            return opponentId;
         }
     }
 

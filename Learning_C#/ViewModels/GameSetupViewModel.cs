@@ -111,6 +111,33 @@ public partial class GameSetupViewModel : ObservableObject
             StatusText = $"{playerTag} Player has Declined a Rematch!";
         };
 
+        _connection.NewGameDeclined += () =>
+        {
+            string playerTag = PlayerColor == PieceColor.White ? "Black" : "White";
+            StatusText = $"{playerTag} Player has Declined a New Game!";
+        };
+
+        _connection.ConnectionLost += () =>
+        {
+            StatusText = "Connection lost, reconnecting…";
+        };
+
+        _connection.ConnectionRestored += () =>
+        {
+            StatusText = "Connection restored, rejoining the room…";
+        };
+
+        _connection.Reconnected += () =>
+        {
+            StatusText = $"Rejoined room {RoomId}";
+        };
+
+        _connection.ConnectionClosed += () =>
+        {
+            StatusText = $"Connection to the server closed. Rejoin room {RoomId}?";
+        };
+
+
     }
 
     partial void OnSelectedModeChanged(GameSessionMode value)
@@ -241,6 +268,22 @@ public partial class GameSetupViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    // Комната пропала с сервера: снова можно создать комнату или войти в другую
+    public void LeaveRoom()
+    {
+        RoomId = null;
+        PlayerColor = null;
+        HasBlack = false;
+        IsTimeConfigured = false;
+        IsStarted = false;
+        TitleText = null;
+
+        // Иначе первая партия новой комнаты (номер 1) сочтётся повтором
+        _currentGameNumber = 0;
+
+        StatusText = "Room closed. Create a new room or join another";
     }
 
     public void StartLocal(TimeControl time)

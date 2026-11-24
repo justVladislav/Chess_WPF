@@ -41,7 +41,9 @@ namespace Learning_C_.ViewModels
                 => await OnDrawRequested();
             GameResult.OnRevancheRequested += async ()
                 => await ApplyRevancheRequest();
-            GameResult.OnNewGameRequested += ApplyNewGameRequest;
+            GameResult.OnNewGameRequested += async ()
+                => await ApplyNewGameRequest();
+
             Board.GameEnded += ApplyGameResult;
             Board.SessionOutOfSync += OnSessionResumed;
 
@@ -51,8 +53,13 @@ namespace Learning_C_.ViewModels
                 await Board.ApplyServerMoveAsync(move);
 
             // После обрыва связи могли потеряться ходы, старт или конец партии
+            _connection.ConnectionLost += () => Board.IsOffline = true;
+
             _connection.Reconnected += async () =>
+            {
+                Board.IsOffline = false;            // место в комнате снова наше
                 await Board.ResyncAsync();
+            };
 
             _connection.GameFinished += result =>
             {
@@ -63,8 +70,82 @@ namespace Learning_C_.ViewModels
             // Предложения соперника теперь тоже обрабатывает ViewModel
             _connection.DrawOffered += async () => await OnDrawOfferedAsync();
             _connection.RematchOffered += async () => await OnRematchOfferedAsync();
+            _connection.NewGameOffered += async () => await OnNewGameOfferedAsync();
+            _connection.NewGameAccepted += ApplyNewGame;
+
+            // Обрыв, который автопереподключение не вылечило, и пропавшая комната
+            _connection.ConnectionClosed += async () => await OnConnectionClosedAsync();
+            _connection.RoomLost += async () => await OnRoomLostAsync();
 
             SubscribeSessionEvents();
+        }
+
+        private bool _recovering;
+
+        // Автопереподключение исчерпало попытки. Спрашиваем игрока, пока он
+        // не вернётся в комнату или не откажется.
+        public async Task OnConnectionClosedAsync()
+        {
+            if (_recovering ||
+                Setup.SelectedMode != GameSessionMode.Online ||
+                _connection.CurrentRoomId is null)
+                return;
+
+            _recovering = true;
+            Board.IsOffline = true;
+
+            try
+            {
+                while (await _dialogs.ConfirmAsync(ConfirmRequest.ConnectionClosed))
+                {
+                    try
+                    {
+                        // Успех поднимет Reconnected → Board.ResyncAsync
+                        if (await _connection.ReconnectAsync())
+                            return;
+
+                        // Сервер ответил, но комнаты у него уже нет
+                        await OnRoomLostAsync();
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        // Сервер всё ещё недоступен — спросим снова
+                        Setup.StatusText = $"Reconnect failed: {ex.Message}";
+                    }
+                }
+
+                // Токен остаётся в RoomSessionStore: Rejoin после перезапуска возможен
+                _dialogs.ExitApplication();
+            }
+            finally
+            {
+                _recovering = false;
+            }
+        }
+
+        // Комнаты на сервере нет: оба игрока ушли и сервер её удалил,
+        // или сервер перезапустился (снимков комнат на диске пока нет).
+        public async Task OnRoomLostAsync()
+        {
+            if (Setup.SelectedMode != GameSessionMode.Online)
+                return;
+
+            _connection.ForgetRoom();
+            Setup.LeaveRoom();
+            Board.Finish_Game();                // остановить часы
+            _dialogs.CloseGameResult();
+
+            if (!await _dialogs.ConfirmAsync(ConfirmRequest.RoomLost))
+            {
+                _dialogs.ExitApplication();
+                return;
+            }
+
+            // Во время партии подписки были сняты; -= перед += не даёт подписаться дважды
+            UnsubscribeSessionEvents();
+            SubscribeSessionEvents();
+            ShowSettings();
         }
 
         // Онлайн: партию начал сервер, номер партии и часы — из его сообщения
@@ -292,16 +373,38 @@ namespace Learning_C_.ViewModels
                 }
             }
         }
-        // «Новая партия» из окна результата. Локально — обратно к настройкам.
-        // Онлайн новую партию начинает только сервер (через реванш).
-        private void ApplyNewGameRequest()
+        // «Новая партия» из окна результата. Локально — сразу обратно к настройкам.
+        // Онлайн — предложение сопернику; настройки откроются по NewGameAccepted.
+        private async Task ApplyNewGameRequest()
         {
-            if (Setup.SelectedMode != GameSessionMode.Local)
-                return;
+            if (Setup.SelectedMode == GameSessionMode.Local)
+            {
+                // Сначала убрать результат, чтобы настройки не открылись поверх него
+                _dialogs.CloseGameResult();
+                ShowSettings();
+            }
+            else if(Setup.SelectedMode == GameSessionMode.Online)
+            {
+                try{
 
-            // Сначала убрать результат, чтобы настройки не открылись поверх него
-            _dialogs.CloseGameResult();
-            ShowSettings();
+                    var roomId = Setup.RoomId;
+
+                    if (string.IsNullOrWhiteSpace(roomId))
+                        return;
+
+                    bool accepted =
+                        await _connection.TryOfferNewGameAsync(roomId);
+
+                    if (!accepted)
+                        Setup.StatusText = "Server rejected offered new game";
+
+                }
+                catch (Exception ex)
+                {
+                    Setup.StatusText = $"New game offer failed: {ex.Message}";
+                }
+            }
+
         }
 
         public async Task ApplyDrawAsync()
@@ -433,6 +536,49 @@ namespace Learning_C_.ViewModels
                 _dialogs.ExitApplication();
         }
 
+
+        private async Task OnNewGameOfferedAsync()
+        {
+            bool accepted = await _dialogs.ConfirmAsync(ConfirmRequest.NewGameOffer);
+
+            if (ActualSessionState != GameSessionState.Finished)
+                return;                         // реванш уже начался или сессия сменилась
+            try
+            {
+                var roomId = Setup.RoomId;
+
+                if (string.IsNullOrWhiteSpace(roomId))
+                    return;
+
+                if (accepted)
+                {
+
+                    bool newGameAccepted = await _connection.TryAcceptNewGameAsync(roomId);
+
+                    if (!newGameAccepted)
+                        Setup.StatusText = "Server rejected new game acceptance";
+                }
+                else
+                {
+                    bool newGameDeclined = await _connection.TryDeclineNewGameAsync(roomId);
+
+                    if (!newGameDeclined)
+                        Setup.StatusText = "Server rejected new game decline";
+                }
+            }
+            catch (Exception ex)
+            {
+                Setup.StatusText = $"New game answer failed: {ex.Message}";
+            }
+
+        }
+
+        // Сервер вернул комнату в лобби (RoomUpdated пришёл перед этим сообщением)
+        private void ApplyNewGame()
+        {
+            _dialogs.CloseGameResult();
+            ShowSettings();
+        }
 
         private void SubscribeSessionEvents()
         {

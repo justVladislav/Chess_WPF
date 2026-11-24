@@ -24,6 +24,9 @@ namespace Learning_C_.Tests.Support
         public int RematchOffers { get; private set; }
         public int DrawDeclines { get; private set; }
         public int RematchDeclines { get; private set; }
+        public int NewGameOffers { get; private set; }
+        public int NewGameAccepts { get; private set; }
+        public int NewGameDeclines { get; private set; }
 
         // Имя события и поток, в котором сервис его поднял
         public List<(string Event, int ThreadId)> EventLog { get; } = new();
@@ -95,6 +98,24 @@ namespace Learning_C_.Tests.Support
             {
                 Log(nameof(IChessClient.RematchDeclined));
                 RematchDeclines++;
+            };
+
+            Connection.NewGameOffered += () =>
+            {
+                Log(nameof(IChessClient.NewGameOffered));
+                NewGameOffers++;
+            };
+
+            Connection.NewGameAccepted += () =>
+            {
+                Log(nameof(IChessClient.NewGameAccepted));
+                NewGameAccepts++;
+            };
+
+            Connection.NewGameDeclined += () =>
+            {
+                Log(nameof(IChessClient.NewGameDeclined));
+                NewGameDeclines++;
             };
         }
 

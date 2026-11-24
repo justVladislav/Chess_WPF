@@ -2,6 +2,7 @@
 using Chess.Core.Models;
 using Microsoft.AspNetCore.SignalR.Client;
 using System.Diagnostics;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Learning_C_.Services
 {
@@ -26,6 +27,13 @@ namespace Learning_C_.Services
         public event Action? RematchOffered;
         public event Action? DrawDeclined;
         public event Action? RematchDeclined;
+        public event Action? NewGameOffered;
+        public event Action? NewGameAccepted;
+        public event Action? NewGameDeclined;
+        public event Action? ConnectionLost;
+        public event Action? ConnectionRestored;
+        public event Action? ConnectionClosed;
+        public event Action? RoomLost;
         // Связь восстановлена, и место в комнате возвращено.
         // За время обрыва клиент мог пропустить любые сообщения.
         public event Action? Reconnected;
@@ -40,26 +48,44 @@ namespace Learning_C_.Services
 
             _connection.Reconnecting += error =>
             {
-                // В WPF отправим уведомление:
-                // Connection lost, attempting reconnect.
-                return Task.CompletedTask;
-            };
-
-            _connection.Reconnected += async connectionId =>
-            {
                 try
                 {
                     // У нового соединения новый ConnectionId:
                     // сначала возвращаем себе место в комнате.
-                    if (await ResumeRoomAsync())
-                        Raise(() => Reconnected?.Invoke());
+                    Raise(() => ConnectionLost?.Invoke());
+                    return Task.CompletedTask;
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Room resume failed: {ex.Message}");
+                    Debug.WriteLine($"Reconnecting failed: {ex.Message}");
+                    return Task.FromException(ex);
                 }
+             
             };
 
+            _connection.Reconnected += async connectionId =>
+            {
+                // Связь есть, но место в комнате ещё не возвращено
+                Raise(() => ConnectionRestored?.Invoke());
+
+                bool resumed = false;
+                try { resumed = await ResumeRoomAsync(); }
+                catch (Exception ex) { Debug.WriteLine($"Room resume failed: {ex.Message}"); }
+
+                if (resumed)
+                    Raise(() => Reconnected?.Invoke());
+                else if (CurrentRoomId is not null)
+                    Raise(() => RoomLost?.Invoke());   // «Комната больше не доступна»
+            };
+
+            _connection.Closed += (error) =>
+            {
+                // null — соединение закрыли мы сами (StopAsync/DisposeAsync)
+                if (error is not null)
+                    Raise(() => ConnectionClosed?.Invoke());
+
+                return Task.CompletedTask;
+            };
 
             _connection.On<AppliedMove>(nameof(IChessClient.MoveApplied),
                 move => Raise(() => MoveApplied?.Invoke(move)));
@@ -84,6 +110,15 @@ namespace Learning_C_.Services
 
             _connection.On(nameof(IChessClient.RematchDeclined),
                 () => Raise(() => RematchDeclined?.Invoke()));
+
+            _connection.On(nameof(IChessClient.NewGameOffered),
+                () => Raise(() => NewGameOffered?.Invoke()));
+
+            _connection.On(nameof(IChessClient.NewGameAccepted),
+                () => Raise(() => NewGameAccepted?.Invoke()));
+
+            _connection.On(nameof(IChessClient.NewGameDeclined),
+                () => Raise(() => NewGameDeclined?.Invoke()));
 
         }
 
@@ -173,6 +208,17 @@ namespace Learning_C_.Services
                 roomId);
         }
 
+        public async Task<bool> ReconnectAsync()
+        {
+            await ConnectAsync();
+            Raise(() => ConnectionRestored?.Invoke());
+
+            if (!await ResumeRoomAsync()) return false;
+
+            Raise(() => Reconnected?.Invoke());   // MainWindowViewModel сам сделает Board.ResyncAsync
+            return true;
+        }
+
         public async Task<bool> ResumeRoomAsync()
         {
             if (CurrentRoomId is null ||
@@ -184,6 +230,21 @@ namespace Learning_C_.Services
                 RejoinToken);
 
             return color is not null;
+        }
+
+        // Комнаты на сервере больше нет: возвращаться некуда
+        public void ForgetRoom()
+        {
+            // Токен мёртвой комнаты: Rejoin по нему уже не пройдёт
+            if (CurrentRoomId is string roomId && CurrentPlayerColor is PieceColor color)
+            {
+                try { RoomSessionStore.Delete(roomId, color); }
+                catch (Exception ex) { Debug.WriteLine($"Session delete failed: {ex.Message}"); }
+            }
+
+            CurrentRoomId = null;
+            CurrentPlayerColor = null;
+            RejoinToken = null;
         }
 
         public Task DisconnectAsync()
@@ -246,6 +307,24 @@ namespace Learning_C_.Services
             return _connection.InvokeAsync<bool>(
                 "DeclineRematch", roomId);
         }
+
+        public Task<bool> TryOfferNewGameAsync(string roomId)
+        {
+            return _connection.InvokeAsync<bool>
+                ("OfferNewGame", roomId);
+        }
+
+        public Task<bool> TryAcceptNewGameAsync(string roomId)
+        {
+            return _connection.InvokeAsync<bool>
+                 ("AcceptNewGame", roomId);
+        }
+        public Task<bool> TryDeclineNewGameAsync(string roomId)
+        {
+            return _connection.InvokeAsync<bool>
+                 ("DeclineNewGame", roomId);
+        }
+
 
     }
 }

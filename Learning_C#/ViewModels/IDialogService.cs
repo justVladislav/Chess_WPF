@@ -23,6 +23,30 @@ namespace Learning_C_.ViewModels
             "♞",
             "✓ Accept Rematch",
             "Decline");
+
+        public static ConfirmRequest NewGameOffer { get; } = new(
+            "NEW GAME OFFER",
+            "Your opponent offers a New Game.\nDo you accept?",
+            "♞",
+            "✓ Accept",
+            "Decline");
+
+        // Автопереподключение исчерпало попытки (A5)
+        public static ConfirmRequest ConnectionClosed { get; } = new(
+            "CONNECTION LOST",
+            "Connection to the server was lost.\nRejoin the room?",
+            "⟳",
+            "⟳ Rejoin",
+            "Exit Game");
+
+        // Связь вернулась, а комнаты на сервере уже нет
+        public static ConfirmRequest RoomLost { get; } = new(
+            "ROOM CLOSED",
+            "The room is no longer available:\nboth players left it, or the server was restarted.",
+            "♚",
+            "New Game",
+            "Exit Game");
+
     }
 
     // Всё, что ViewModel нужно от окон. Здесь нет ни одного типа WPF.

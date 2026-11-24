@@ -35,6 +35,17 @@ namespace Learning_C_.ViewModels
 
         // Партия окончена: ходить больше нельзя, пока не начнётся следующая
         private bool _isFinished;
+
+        // Связь с сервером прервана: ходы не дойдут, доска ждёт переподключения
+        [ObservableProperty]
+        private bool _isOffline;
+
+        partial void OnIsOfflineChanged(bool value)
+        {
+            if (value)
+                ClearSelection();
+        }
+
         private readonly ChessConnectionService _connection;
         public event Action? ResignRequested;
         public event Action? DrawRequested;
@@ -69,6 +80,7 @@ namespace Learning_C_.ViewModels
             Reset_Game();
 
             _isFinished = false;
+            IsOffline = false;
             _gameNumber = currentGameNumber;
             SessionMode = mode;
 
@@ -280,7 +292,7 @@ namespace Learning_C_.ViewModels
 
                 // Пока окно было открыто, мир мог измениться: партия кончилась
                 // (время, сдача), началась новая или доску пересобрали из снимка.
-                if (_isFinished ||
+                if (_isFinished || IsOffline ||
                     !ReferenceEquals(gameBeforeDialog, _game) ||
                     !ReferenceEquals(source.Piece, movingPiece))
                     return;
@@ -433,7 +445,7 @@ namespace Learning_C_.ViewModels
 
         private bool CanSelectPiece(ChessPiece piece)
         {
-            if (_isFinished)
+            if (_isFinished || IsOffline)
                 return false;
 
             if (piece.Color != _game.SideToMove)
