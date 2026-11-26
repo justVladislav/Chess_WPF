@@ -4,6 +4,7 @@ using Chess.Core.Models;
 using Chess.Server;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Learning_C_.Tests.Support
 {
@@ -40,7 +41,7 @@ namespace Learning_C_.Tests.Support
         {
             _connections.Add(connectionId);
 
-            return new ChessHub(Rooms)
+            return new ChessHub(Rooms, NullLogger<ChessHub>.Instance)
             {
                 Context = new FakeCallerContext(connectionId),
                 Clients = new FakeClients(this, connectionId),

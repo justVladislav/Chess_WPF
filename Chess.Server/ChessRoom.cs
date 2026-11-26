@@ -243,27 +243,21 @@ public sealed class ChessRoom
         }
     }
 
-    private ChessRoomInfo BuildInfoLocked(string roomId)
-    {
-        lock (_sync)
-        {
-            return new ChessRoomInfo(
-                roomId,
-                _whiteToken is not null,
-                _blackToken is not null,
-                _timeSettings is null
-                    ? null
-                    : new TimeControl(
-                        _timeSettings.Minutes,
-                        _timeSettings.IncrementSeconds),
-                _configuredMode,
-                _phase == GamePhase.Playing,
-                WhiteConnectionId is not null,
-                BlackConnectionId is not null
-
-            );
-        }
-    }
+    // Суффикс Locked: вызывать только под lock (_sync), сам lock не берёт
+    private ChessRoomInfo BuildInfoLocked(string roomId) =>
+        new ChessRoomInfo(
+            roomId,
+            _whiteToken is not null,
+            _blackToken is not null,
+            _timeSettings is null
+                ? null
+                : new TimeControl(
+                    _timeSettings.Minutes,
+                    _timeSettings.IncrementSeconds),
+            _configuredMode,
+            _phase == GamePhase.Playing,
+            WhiteConnectionId is not null,
+            BlackConnectionId is not null);
 
     public GameStartInfo? TryStartGame(string connectionId, string roomId)
     {
@@ -570,8 +564,7 @@ public sealed class ChessRoom
         _clock.Start();        
         _gameNumber++;
 
-        // GetInfo берёт тот же lock повторно — для Monitor это допустимо.
-        return new GameStartInfo(GetInfo(roomId), _gameNumber, _clock.GetSnapshot());
+        return new GameStartInfo(BuildInfoLocked(roomId), _gameNumber, _clock.GetSnapshot());
     }
 
     // Единственное место, где партия заканчивается. Вызывать только под lock (_sync).

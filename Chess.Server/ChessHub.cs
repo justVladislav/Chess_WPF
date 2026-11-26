@@ -3,17 +3,19 @@ using Chess.Core.Models;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Chess.Server
-{   
+{
 
 
     public class ChessHub : Hub<IChessClient>
     {
-    
-        private readonly ChessRoomManager _rooms;
 
-        public ChessHub(ChessRoomManager rooms)
+        private readonly ChessRoomManager _rooms;
+        private readonly ILogger<ChessHub> _logger;
+
+        public ChessHub(ChessRoomManager rooms, ILogger<ChessHub> logger)
         {
             _rooms = rooms;
+            _logger = logger;
         }
 
         private ChessRoom? FindRoom(ref string roomId)
@@ -165,19 +167,16 @@ namespace Chess.Server
 
                 affectedRoom.Value.Room.CheckPlayersOnline();
 
-                Console.WriteLine(
-                    $"Disconnected from room {roomId}: " +
-                    $"{Context.ConnectionId}");
-
-                Console.WriteLine(
-                    $"WhiteOnline: {info.WhiteOnline}, " +
-                    $"BlackOnline: {info.BlackOnline}");
+                _logger.LogInformation(
+                    "Connection {ConnectionId} left room {RoomId}. White online: {WhiteOnline}, black online: {BlackOnline}",
+                    Context.ConnectionId, roomId, info.WhiteOnline, info.BlackOnline);
 
                 await Clients.Group(roomId).
                     RoomUpdated(info);
+            }
 
-                await base.OnDisconnectedAsync(exception);
-            }            
+            // Для любого соединения, а не только для бывшего в комнате
+            await base.OnDisconnectedAsync(exception);
         }
 
         public GameSnapshot? GetGameSnapshot(string roomId)
