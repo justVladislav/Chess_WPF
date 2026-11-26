@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Product>Chess</Product>
+    <Version>1.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
