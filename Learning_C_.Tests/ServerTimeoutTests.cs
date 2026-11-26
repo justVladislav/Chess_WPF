@@ -88,18 +88,46 @@ namespace Learning_C_.Tests
         {
             var env = new FakeHubEnvironment(_time);
             var watcher = new ClockWatcher(env.Rooms, env.HubContext, NullLogger<ClockWatcher>.Instance);
+            await StartGameViaHubAsync(env);
 
+            _time.Advance(OneMinute);
+            await watcher.SweepAsync();
+            await watcher.SweepAsync();                  // следующий тик ничего не шлёт
+
+            AssertGameFinishedOnce(env);
+        }
+
+        // B3: ход пришёл после падения флага, но раньше тика ClockWatcher
+        [Fact]
+        public async Task MoveAfterFlag_HubSendsGameFinishedAtOnce()
+        {
+            var env = new FakeHubEnvironment(_time);
+            var watcher = new ClockWatcher(env.Rooms, env.HubContext, NullLogger<ClockWatcher>.Instance);
+            string roomId = await StartGameViaHubAsync(env);
+
+            _time.Advance(OneMinute);
+
+            Assert.False(await env.HubFor(White).MakeMove(roomId, E2, E4));
+            AssertGameFinishedOnce(env);                 // не дожидаясь ClockWatcher
+
+            await watcher.SweepAsync();
+            AssertGameFinishedOnce(env);                 // и тик его не повторяет
+        }
+
+        private static async Task<string> StartGameViaHubAsync(FakeHubEnvironment env)
+        {
             string roomId = env.HubFor(White).CreateRoom();
             Assert.NotNull(await env.HubFor(White).JoinRoom(roomId));
             Assert.NotNull(await env.HubFor(Black).JoinRoom(roomId));
             Assert.True(await env.HubFor(White).ConfigureTime(roomId, GameMode.Bullet, 1, 0));
             Assert.True(await env.HubFor(White).StartGame(roomId));
             env.ForgetDeliveries();
+            return roomId;
+        }
 
-            _time.Advance(OneMinute);
-            await watcher.SweepAsync();
-            await watcher.SweepAsync();                  // следующий тик ничего не шлёт
-
+        // Каждый игрок получил GameFinished ровно один раз: белые просрочили
+        private static void AssertGameFinishedOnce(FakeHubEnvironment env)
+        {
             var expected = new GameResult(PieceColor.Black, GameEndReason.Timeout);
 
             foreach (string player in new[] { White, Black })

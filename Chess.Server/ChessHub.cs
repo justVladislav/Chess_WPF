@@ -39,7 +39,14 @@ namespace Chess.Server
             AppliedMove? move = room.TryMakeMove(Context.ConnectionId, from, to, promotion);
 
             if (move is null)
+            {
+                // Ход мог не пройти потому, что флаг упал между тиками ClockWatcher.
+                // Тогда сообщаем результат сразу, не дожидаясь следующего тика.
+                if (room.TryFinishOnTimeout() is { } timeout)
+                    await Clients.Group(roomId).GameFinished(timeout);
+
                 return false;
+            }
 
             await Clients.Group(roomId).MoveApplied(move);   // одно сообщение вместо двух
             return true;
