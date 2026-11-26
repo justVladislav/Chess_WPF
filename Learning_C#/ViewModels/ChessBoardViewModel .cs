@@ -139,11 +139,8 @@ namespace Learning_C_.ViewModels
             if (_isFinished || SessionMode != GameSessionMode.Local)
                 return;
 
-            PieceColor winner = loser == PieceColor.White
-                ? PieceColor.Black
-                : PieceColor.White;
-
-            GameEnded?.Invoke(new GameResult(winner, GameEndReason.Timeout));
+            // Нечем поставить мат — ничья, а не победа (B2)
+            GameEnded?.Invoke(_game.TimeoutResult(loser));
         }
         private void RefreshCellsFromState()
         {

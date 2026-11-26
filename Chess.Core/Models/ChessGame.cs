@@ -6,7 +6,8 @@ namespace Chess.Core.Models
     public enum GameEndReason
     {
         Checkmate, Stalemate, Resignation, DrawAgreement, Timeout,
-        InsufficientMaterial, FiftyMoveRule, ThreefoldRepetition
+        InsufficientMaterial, FiftyMoveRule, ThreefoldRepetition,
+        TimeoutVsInsufficientMaterial      // флаг упал, но сопернику нечем поставить мат
     }
 
     public enum GameStatus
@@ -198,6 +199,23 @@ namespace Chess.Core.Models
             GameStatus.ThreefoldRepetition => new GameResult(null, GameEndReason.ThreefoldRepetition),
             _ => null
         };
+
+        // Флаг упал (B2). По правилам FIDE это ничья, если у соперника
+        // нет никакой возможности поставить мат.
+        public GameResult TimeoutResult(PieceColor loser)
+        {
+            PieceColor winner = Opposite(loser);
+
+            // Одной лёгкой фигурой мат возможен, только если у проигравшего
+            // есть свои фигуры, которые заблокируют его короля
+            bool winnerCanMate =
+                HasMatingMaterial(winner) ||
+                (PiecesOf(winner).Any() && PiecesOf(loser).Any());
+
+            return winnerCanMate
+                ? new GameResult(winner, GameEndReason.Timeout)
+                : new GameResult(null, GameEndReason.TimeoutVsInsufficientMaterial);
+        }
 
         private static PieceColor Opposite(PieceColor color) =>
             color == PieceColor.White ? PieceColor.Black : PieceColor.White;

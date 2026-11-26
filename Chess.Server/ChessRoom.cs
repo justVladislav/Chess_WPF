@@ -601,7 +601,8 @@ public sealed class ChessRoom
                 ? PieceColor.White
                 : PieceColor.Black;
 
-            return FinishLocked(new GameResult(Opposite(loser), GameEndReason.Timeout));
+            // Нечем поставить мат — ничья, а не победа (B2)
+            return FinishLocked(Game.TimeoutResult(loser));
         }
     }
 

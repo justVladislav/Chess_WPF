@@ -2,7 +2,7 @@ using Chess.Core.Models;
 
 namespace Learning_C_.Tests
 {
-    // C1: ничьи по правилам.
+    // C1: ничьи по правилам. B2: флаг при недостаточном материале соперника.
     public class DrawRulesTests
     {
         private const PieceColor W = PieceColor.White;
@@ -126,6 +126,35 @@ namespace Learning_C_.Tests
 
             Assert.Equal(100, game.HalfMoveClock);
             Assert.Equal(new GameResult(null, GameEndReason.FiftyMoveRule), game.GetResult());
+        }
+
+        // ---------- флаг и материал (B2) ----------
+
+        [Theory]
+        // у чёрных голый король — ничья
+        [InlineData(false, false, false)]
+        // у чёрных конь, у белых пешка: пешка может закрыть королю поле — победа
+        [InlineData(true, true, true)]
+        // у чёрных конь, у белых голый король — мат невозможен, ничья
+        [InlineData(true, false, false)]
+        public void WhiteFlag_DependsOnBlackMaterial(bool blackKnight, bool whitePawn, bool blackWins)
+        {
+            var pieces = new List<(int, int, PieceType, PieceColor)>
+            {
+                (7, 4, PieceType.King, W),
+                (0, 4, PieceType.King, B)
+            };
+
+            if (blackKnight) pieces.Add((0, 1, PieceType.Knight, B));
+            if (whitePawn) pieces.Add((6, 0, PieceType.Pawn, W));
+
+            GameResult result = Setup(pieces.ToArray()).TimeoutResult(loser: W);
+
+            Assert.Equal(
+                blackWins
+                    ? new GameResult(B, GameEndReason.Timeout)
+                    : new GameResult(null, GameEndReason.TimeoutVsInsufficientMaterial),
+                result);
         }
     }
 }
