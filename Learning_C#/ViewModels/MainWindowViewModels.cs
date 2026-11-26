@@ -295,13 +295,13 @@ namespace Learning_C_.ViewModels
                     bool accepted = await _connection.TryResignAsync(roomId);
 
                     if (!accepted)
-                        Setup.StatusText = "Server rejected requested Resign";
+                        Setup.StatusText = "Resign rejected by server";
 
                     return;
                 }
                 catch (Exception ex)
                 {
-                    Setup.StatusText = $"Configuration error: {ex.Message}";
+                    Setup.StatusText = $"Resign failed: {ex.Message}";
                     return;
                 }
 
@@ -330,13 +330,13 @@ namespace Learning_C_.ViewModels
                     bool accepted = await _connection.TryDrawAsync(roomId);
 
                     if (!accepted)
-                        Setup.StatusText = "Server rejected requested Draw Offer";
+                        Setup.StatusText = "Draw offer rejected by server";
 
                     return;
                 }
                 catch (Exception ex)
                 {
-                    Setup.StatusText = $"Configuration error: {ex.Message}";
+                    Setup.StatusText = $"Draw offer failed: {ex.Message}";
                     return;
                 }
             }
@@ -381,11 +381,11 @@ namespace Learning_C_.ViewModels
                         await _connection.TryOfferRematchAsync(roomId);
 
                     if (!accepted)
-                        Setup.StatusText = "Server rejected offered rematch";
+                        Setup.StatusText = "Rematch offer rejected by server";
                 }
                 catch (Exception ex)
                 {
-                    Setup.StatusText = $"Start error: {ex.Message}";
+                    Setup.StatusText = $"Rematch offer failed: {ex.Message}";
                 }
             }
         }
@@ -412,7 +412,7 @@ namespace Learning_C_.ViewModels
                         await _connection.TryOfferNewGameAsync(roomId);
 
                     if (!accepted)
-                        Setup.StatusText = "Server rejected offered new game";
+                        Setup.StatusText = "New game offer rejected by server";
 
                 }
                 catch (Exception ex)
@@ -435,11 +435,11 @@ namespace Learning_C_.ViewModels
                 bool accepted = await _connection.TryApplyDrawOnline(roomId);
 
                 if (!accepted)
-                    Setup.StatusText = "Server rejected accepted Draw Offer";
+                    Setup.StatusText = "Draw acceptance rejected by server";
             }
             catch (Exception ex)
             {
-                Setup.StatusText = $"Draw Acception Failed: {ex.Message}";
+                Setup.StatusText = $"Draw acceptance failed: {ex.Message}";
             }
         }
 
@@ -458,7 +458,7 @@ namespace Learning_C_.ViewModels
                 bool declined = await _connection.TryDeclineDrawOnline(roomId);
 
                 if (!declined)
-                    Setup.StatusText = "Server rejected Draw Decline";
+                    Setup.StatusText = "Draw decline rejected by server";
             }
             catch (Exception ex)
             {
@@ -477,12 +477,12 @@ namespace Learning_C_.ViewModels
                 bool accepted = await _connection.TryAcceptRematchAsync(roomId);
 
                 if (!accepted)
-                    Setup.StatusText = "Server rejected an offered Rematch"; 
+                    Setup.StatusText = "Rematch acceptance rejected by server"; 
 
             }
             catch (Exception ex)
             {
-                Setup.StatusText = $"Server Failed: {ex.Message}";
+                Setup.StatusText = $"Rematch acceptance failed: {ex.Message}";
             }
         }
 
@@ -501,11 +501,11 @@ namespace Learning_C_.ViewModels
                 bool declined = await _connection.TryDeclineRematchAsync(roomId);
 
                 if (!declined)
-                    Setup.StatusText = "Server rejected Draw Decline";
+                    Setup.StatusText = "Rematch decline rejected by server";
             }
             catch (Exception ex)
             {
-                Setup.StatusText = $"Draw decline failed: {ex.Message}";
+                Setup.StatusText = $"Rematch decline failed: {ex.Message}";
             }
         }
 
@@ -572,14 +572,14 @@ namespace Learning_C_.ViewModels
                     bool newGameAccepted = await _connection.TryAcceptNewGameAsync(roomId);
 
                     if (!newGameAccepted)
-                        Setup.StatusText = "Server rejected new game acceptance";
+                        Setup.StatusText = "New game acceptance rejected by server";
                 }
                 else
                 {
                     bool newGameDeclined = await _connection.TryDeclineNewGameAsync(roomId);
 
                     if (!newGameDeclined)
-                        Setup.StatusText = "Server rejected new game decline";
+                        Setup.StatusText = "New game decline rejected by server";
                 }
             }
             catch (Exception ex)

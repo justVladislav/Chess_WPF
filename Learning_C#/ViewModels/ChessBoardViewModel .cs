@@ -94,10 +94,20 @@ namespace Learning_C_.ViewModels
                 oldClock.Stop();
             }
 
+            // Локально за доской двое — «White» и «Black».
+            // Онлайн важно, кто из двух я: «You» и «Opponent» (D2).
+            (string whiteName, string blackName) = mode != GameSessionMode.Online
+                ? ("White", "Black")
+                : _connection.CurrentPlayerColor == PieceColor.Black
+                    ? ("Opponent", "You")
+                    : ("You", "Opponent");
+
             HistoryPanel = new HistoryPanelViewModel(
             min,
             sec,
-            startClock: mode == GameSessionMode.Local);
+            startClock: mode == GameSessionMode.Local,
+            whiteName,
+            blackName);
 
             // Локально время считает клиент: флаг упал — партия окончена.
             // Онлайн результат по времени присылает сервер (ClockWatcher).

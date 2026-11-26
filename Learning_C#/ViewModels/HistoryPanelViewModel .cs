@@ -28,10 +28,12 @@ namespace Learning_C_.ViewModels
         public HistoryPanelViewModel(
             int min,
             int? sec,
-            bool startClock = true)
+            bool startClock = true,
+            string whiteName = "White",
+            string blackName = "Black")
         {
-            _whitePlayer = new PlayerState("Ilya");
-            _blackPlayer = new PlayerState("Vladislav");
+            _whitePlayer = new PlayerState(whiteName);
+            _blackPlayer = new PlayerState(blackName);
 
             Clock = new ChessClock(min, sec);
 
