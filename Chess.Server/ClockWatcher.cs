@@ -34,34 +34,39 @@ namespace Chess.Server
             try
             {
                 while (await timer.WaitForNextTickAsync(stoppingToken))
-                {
-                    foreach (var (roomId, room) in _rooms.Snapshot())
-                    {
-                        // Ошибка в одной комнате не должна останавливать службу:
-                        // в .NET 8+ необработанное исключение BackgroundService
-                        // по умолчанию останавливает весь сервер.
-                        try
-                        {
-                            if (room.TryFinishOnTimeout() is { } result)
-                                await _hub.Clients.Group(roomId).GameFinished(result);
-
-                            // Хост узнаёт, что место гостя снова свободно
-                            if (room.TryReleaseAbandonedGuest())
-                                await _hub.Clients.Group(roomId).RoomUpdated(room.GetInfo(roomId));
-
-                            if (room.TryReleaseAbandonedRoom())
-                                _rooms.DeleteRoom(roomId);
-                        }
-                        catch (Exception ex) when (ex is not OperationCanceledException)
-                        {
-                            _logger.LogError(ex, "Room check failed in room {RoomId}", roomId);
-                        }
-                    }
-                }
+                    await SweepAsync();
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 // Сервер останавливается — нормальный выход
+            }
+        }
+
+        // Один проход по всем комнатам. Отдельным методом — чтобы тест
+        // мог вызвать его сам, не дожидаясь таймера.
+        public async Task SweepAsync()
+        {
+            foreach (var (roomId, room) in _rooms.Snapshot())
+            {
+                // Ошибка в одной комнате не должна останавливать службу:
+                // в .NET 8+ необработанное исключение BackgroundService
+                // по умолчанию останавливает весь сервер.
+                try
+                {
+                    if (room.TryFinishOnTimeout() is { } result)
+                        await _hub.Clients.Group(roomId).GameFinished(result);
+
+                    // Хост узнаёт, что место гостя снова свободно
+                    if (room.TryReleaseAbandonedGuest())
+                        await _hub.Clients.Group(roomId).RoomUpdated(room.GetInfo(roomId));
+
+                    if (room.TryReleaseAbandonedRoom())
+                        _rooms.DeleteRoom(roomId);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Room check failed in room {RoomId}", roomId);
+                }
             }
         }
     }

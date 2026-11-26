@@ -220,7 +220,8 @@ public sealed class ChessRoom
 
             _clock = new ChessRoomClock(
             minutes,
-            incrementSeconds);
+            incrementSeconds,
+            _time);
 
             return true;
             
@@ -562,7 +563,7 @@ public sealed class ChessRoom
         // новая доска, новые часы, никаких старых результатов и предложений.
         Game = new ChessGame();
         _clock = new ChessRoomClock(
-            _timeSettings!.Minutes, _timeSettings.IncrementSeconds ?? 0);
+            _timeSettings!.Minutes, _timeSettings.IncrementSeconds ?? 0, _time);
         _gameResult = null;
         _drawOfferedBy = null;
         _rematchOfferedBy = null;

@@ -31,6 +31,9 @@ namespace Learning_C_.Tests.Support
 
         public IReadOnlyList<Delivery> AllDeliveries => _deliveries;
 
+        // Хаб «снаружи», как его видит ClockWatcher (IHubContext)
+        public IHubContext<ChessHub, IChessClient> HubContext => new FakeHubContext(this);
+
         // Хаб «от имени» соединения. SignalR тоже создаёт новый экземпляр
         // хаба на каждый вызов, так что один хаб на вызов — это честно.
         public ChessHub HubFor(string connectionId)
@@ -102,6 +105,29 @@ namespace Learning_C_.Tests.Support
             // Пользователей (авторизации) в проекте нет — таким адресатам никто не соответствует.
             public IChessClient User(string userId) => env.ProxyFor([]);
 
+            public IChessClient Users(IReadOnlyList<string> userIds) => env.ProxyFor([]);
+        }
+
+        private sealed class FakeHubContext(FakeHubEnvironment env)
+            : IHubContext<ChessHub, IChessClient>
+        {
+            public IHubClients<IChessClient> Clients => new FakeHubClients(env);
+            public IGroupManager Groups => new FakeGroups(env);
+        }
+
+        private sealed class FakeHubClients(FakeHubEnvironment env) : IHubClients<IChessClient>
+        {
+            public IChessClient All => env.ProxyFor(env._connections);
+            public IChessClient AllExcept(IReadOnlyList<string> excludedConnectionIds) =>
+                env.ProxyFor(env._connections.Except(excludedConnectionIds));
+            public IChessClient Client(string connectionId) => env.ProxyFor([connectionId]);
+            public IChessClient Clients(IReadOnlyList<string> connectionIds) => env.ProxyFor(connectionIds);
+            public IChessClient Group(string groupName) => env.ProxyFor(env.Members(groupName));
+            public IChessClient GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds) =>
+                env.ProxyFor(env.Members(groupName).Except(excludedConnectionIds));
+            public IChessClient Groups(IReadOnlyList<string> groupNames) =>
+                env.ProxyFor(groupNames.SelectMany(env.Members));
+            public IChessClient User(string userId) => env.ProxyFor([]);
             public IChessClient Users(IReadOnlyList<string> userIds) => env.ProxyFor([]);
         }
 
