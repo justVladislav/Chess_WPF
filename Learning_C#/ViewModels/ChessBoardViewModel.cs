@@ -1,5 +1,4 @@
-﻿using Chess.Core.AppConstants;
-using Chess.Core.Models;
+﻿using Chess.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel; 
 using CommunityToolkit.Mvvm.Input;
 using Learning_C_.Services;

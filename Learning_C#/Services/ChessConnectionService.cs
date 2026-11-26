@@ -1,5 +1,4 @@
-﻿using Chess.Core.AppConstants;
-using Chess.Core.Models;
+﻿using Chess.Core.Models;
 using Microsoft.AspNetCore.SignalR.Client;
 using System.Diagnostics;
 using static System.Runtime.InteropServices.JavaScript.JSType;

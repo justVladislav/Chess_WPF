@@ -1,5 +1,4 @@
-﻿using Chess.Core.AppConstants;
-using Chess.Core.Models;
+﻿using Chess.Core.Models;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Chess.Server

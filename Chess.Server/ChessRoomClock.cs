@@ -1,5 +1,7 @@
 ﻿using Chess.Core.Models;
 
+namespace Chess.Server;
+
 public sealed class ChessRoomClock
 {
     private TimeSpan _whiteRemaining;
