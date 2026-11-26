@@ -100,11 +100,14 @@ namespace Chess.Core.Models
 
             key.Append(SideToMove == PieceColor.White ? 'w' : 'b');
 
+            // Права на рокировку: 1 — король и ладья ещё не ходили
             CastlingRights c = Board.Castling;
-            foreach (bool moved in new[] {
-                         c.IsWhiteKingMoved, c.IsWhiteLeftRookMoved, c.IsWhiteRightRookMoved,
-                         c.IsBlackKingMoved, c.IsBlackLeftRookMoved, c.IsBlackRightRookMoved })
-                key.Append(moved ? '0' : '1');
+            key.Append(c.IsWhiteKingMoved ? '0' : '1')
+               .Append(c.IsWhiteLeftRookMoved ? '0' : '1')
+               .Append(c.IsWhiteRightRookMoved ? '0' : '1')
+               .Append(c.IsBlackKingMoved ? '0' : '1')
+               .Append(c.IsBlackLeftRookMoved ? '0' : '1')
+               .Append(c.IsBlackRightRookMoved ? '0' : '1');
 
             // Поле взятия на проходе меняет позицию, только если взять действительно можно
             if (Board.EnPassantTarget is Position ep && CanCaptureEnPassant(ep))
@@ -119,16 +122,13 @@ namespace Chess.Core.Models
             // на одну строку позади поля взятия (белые бьют вверх, чёрные вниз)
             int row = SideToMove == PieceColor.White ? ep.Row + 1 : ep.Row - 1;
 
-            foreach (int column in new[] { ep.Column - 1, ep.Column + 1 })
-            {
-                if (column is >= 0 and < 8 &&
-                    Board.Squares[row, column] is { Type: PieceType.Pawn } pawn &&
-                    pawn.Color == SideToMove)
-                    return true;
-            }
-
-            return false;
+            return IsOwnPawn(row, ep.Column - 1) || IsOwnPawn(row, ep.Column + 1);
         }
+
+        private bool IsOwnPawn(int row, int column) =>
+            column is >= 0 and < 8 &&
+            Board.Squares[row, column] is { Type: PieceType.Pawn } pawn &&
+            pawn.Color == SideToMove;
 
         private static char PieceChar(ChessPiece piece)
         {
