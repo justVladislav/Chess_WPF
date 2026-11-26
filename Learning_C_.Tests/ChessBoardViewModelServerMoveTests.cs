@@ -164,7 +164,7 @@ namespace Learning_C_.Tests
                 Assert.Equal(0, ShownMoves(board));
                 Assert.NotNull(PieceAt(board, E2));
 
-                board.Finish_Game();   // остановить локальные часы
+                board.FinishGame();   // остановить локальные часы
             });
 
         [Fact]
