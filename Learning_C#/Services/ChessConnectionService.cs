@@ -193,11 +193,6 @@ namespace Learning_C_.Services
                 incrementSeconds);
         }
 
-        public Task<TimeControl?> GetConfiguredTimeAsync(string roomId)
-        {
-            return _connection.InvokeAsync<TimeControl?>(
-                "GetConfiguredTime", roomId);
-        }
         public Task<ChessRoomInfo?> GetRoomInfoAsync(string roomId)
         {
             return _connection.InvokeAsync<ChessRoomInfo?>(
@@ -263,12 +258,6 @@ namespace Learning_C_.Services
             return _connection.InvokeAsync<GameSnapshot?>(
                 "GetGameSnapshot",
                 roomId);
-        }
-
-        public Task<ClockSnapshot?> GetClockSnapshotAsync(string roomId)
-        {
-            return _connection.InvokeAsync<ClockSnapshot?>(
-                "GetClockSnapshot", roomId);
         }
 
         public Task<bool> TryResignAsync(string roomId)

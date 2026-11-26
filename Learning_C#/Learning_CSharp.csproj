@@ -10,13 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Models\ChessMoveValidator.cs" />
-    <Compile Remove="Views\HomeView.xaml.cs" />
-    <Compile Remove="Views\Page1.xaml.cs" />
-    <Compile Remove="Views\Page2.xaml.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <None Remove="Resources\aufgeben.png" />
     <None Remove="Resources\Bishop.png" />
     <None Remove="Resources\BishopB.png" />
@@ -37,12 +30,6 @@
     <None Remove="Resources\Rook.png" />
     <None Remove="Resources\RookB.png" />
     <None Remove="Resources\RookW.png" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Page Remove="Views\HomeView.xaml" />
-    <Page Remove="Views\Page1.xaml" />
-    <Page Remove="Views\Page2.xaml" />
   </ItemGroup>
 
   <ItemGroup>
@@ -88,10 +75,6 @@
       <!-- при PublishSingleFile файл останется рядом с exe, и его можно править -->
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </None>
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Core\" />
   </ItemGroup>
 
 </Project>
