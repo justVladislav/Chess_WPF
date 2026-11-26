@@ -108,7 +108,7 @@ namespace Chess.Core.Models
             // Если двигается король, его позиция изменилась
             Position kingPosition = movingPiece.Type == PieceType.King
                 ? to
-                : chessBoard._kingPositions[movingPiece.Color];
+                : chessBoard.KingPositions[movingPiece.Color];
 
             var simulatedAttackMap = new ChessAttackMap(simulated!);
 

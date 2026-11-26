@@ -20,9 +20,9 @@ public class ChessMoveServiceTests
             Color = PieceColor.Black
         };
 
-        chessBoard._kingPositions[PieceColor.Black] = new Position(0, 4);
+        chessBoard.KingPositions[PieceColor.Black] = new Position(0, 4);
 
-        chessBoard._kingPositions[PieceColor.White] = new Position(7, 4);
+        chessBoard.KingPositions[PieceColor.White] = new Position(7, 4);
 
         chessBoard.Squares[0, 4] = new ChessPiece
         {
@@ -93,9 +93,9 @@ public class ChessMoveServiceTests
         var chessBoard = new ChessBoardState();
         // Arrange
 
-        chessBoard._kingPositions[PieceColor.Black] = new Position(0, 4);
+        chessBoard.KingPositions[PieceColor.Black] = new Position(0, 4);
 
-        chessBoard._kingPositions[PieceColor.White] = new Position(7, 4);
+        chessBoard.KingPositions[PieceColor.White] = new Position(7, 4);
 
         chessBoard.Squares[0, 4] = new ChessPiece
         {
@@ -142,9 +142,9 @@ public class ChessMoveServiceTests
         var chessRules = new ChessRules(chessAttackMap);
         // Arrange
 
-        chessBoard._kingPositions[PieceColor.Black] = new Position(7, 7);
+        chessBoard.KingPositions[PieceColor.Black] = new Position(7, 7);
 
-        chessBoard._kingPositions[PieceColor.White] = new Position(0, 3);
+        chessBoard.KingPositions[PieceColor.White] = new Position(0, 3);
 
         chessBoard.Squares[0, 3] = new ChessPiece
         {
@@ -204,9 +204,9 @@ public class ChessMoveServiceTests
         };
 
 
-        chessBoard._kingPositions[PieceColor.Black] = new Position(0, 4);
+        chessBoard.KingPositions[PieceColor.Black] = new Position(0, 4);
 
-        chessBoard._kingPositions[PieceColor.White] = new Position(7, 4);
+        chessBoard.KingPositions[PieceColor.White] = new Position(7, 4);
 
         chessBoard.Squares[0, 4] = new ChessPiece
         {
@@ -283,9 +283,9 @@ public class ChessMoveServiceTests
         };
 
 
-        chessBoard._kingPositions[PieceColor.Black] = new Position(0, 0);
+        chessBoard.KingPositions[PieceColor.Black] = new Position(0, 0);
 
-        chessBoard._kingPositions[PieceColor.White] = new Position(7, 4);
+        chessBoard.KingPositions[PieceColor.White] = new Position(7, 4);
 
         var service = new ChessMoveService();
         var moves = service.GetLegalMoves(

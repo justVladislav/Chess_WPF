@@ -19,7 +19,7 @@ namespace Learning_C_.Tests
                 game.Board.Squares[row, column] = new ChessPiece { Type = type, Color = color };
 
                 if (type == PieceType.King)
-                    game.Board._kingPositions[color] = new Position(row, column);
+                    game.Board.KingPositions[color] = new Position(row, column);
             }
 
             game.Board.Castling = new CastlingRights

@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Тесты расставляют свои позиции через internal-состояние доски -->
+    <InternalsVisibleTo Include="Learning_C_.Tests" />
+  </ItemGroup>
+
 </Project>

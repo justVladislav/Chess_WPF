@@ -39,7 +39,7 @@ namespace Chess.Core.Models
         // Стоит ли король этого цвета под боем
         public bool IsInCheck(PieceColor color) =>
             AttackMap.IsAttacked(
-                Board._kingPositions[color],
+                Board.KingPositions[color],
                 color == PieceColor.White ? PieceColor.Black : PieceColor.White);
 
         // Куда может пойти фигура с клетки from — для подсветки ходов
@@ -250,7 +250,6 @@ namespace Chess.Core.Models
             Rules.RegisterCapturedRook(
                 Board.Squares[to.Row, to.Column], to, Board);
 
-            Board.currentMoveKind = MoveKind.Normal;
             Board.ApplyNormalMoveUnchecked(from, to, promotion);
 
             Rules.UpdateWhoHasMove(Board);
