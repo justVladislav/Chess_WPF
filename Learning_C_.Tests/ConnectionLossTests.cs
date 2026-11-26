@@ -10,75 +10,9 @@ namespace Learning_C_.Tests
     // исчерпает попытки (0, 2, 10, 30 с), тест не может: соединение
     // закрываем сами и вызываем тот же обработчик, что и ConnectionClosed.
     [Collection(OnlineCollection.Name)]
-    public class ConnectionLossTests : IDisposable
+    public class ConnectionLossTests : OnlineGameTestBase
     {
-        private readonly ChessServerFixture _server;
-        private readonly UiThread _ui = new();
-        private readonly List<ChessConnectionService> _connections = new();
-
-        public ConnectionLossTests(ChessServerFixture server) => _server = server;
-
-        public void Dispose() => _ui.Dispose();
-
-        private Task OnUiAsync(Func<Task> test) =>
-            _ui.RunAsync(async () =>
-            {
-                try
-                {
-                    await test();
-                }
-                finally
-                {
-                    foreach (ChessConnectionService connection in _connections)
-                    {
-                        SessionFiles.DeleteFor(connection);
-                        await connection.DisposeAsync();
-                    }
-                }
-            });
-
-        private sealed record Player(
-            MainWindowViewModel Vm,
-            FakeDialogService Dialogs,
-            ChessConnectionService Connection);
-
-        private Player NewPlayer()
-        {
-            var connection = new ChessConnectionService(_server.HubUrl);
-            _connections.Add(connection);
-
-            var dialogs = new FakeDialogService();
-            return new Player(new MainWindowViewModel(connection, dialogs), dialogs, connection);
-        }
-
-        // Онлайн-партия 3+0 идёт у обоих игроков
-        private async Task<(Player White, Player Black)> StartGameAsync()
-        {
-            Player white = NewPlayer();
-            Player black = NewPlayer();
-
-            white.Vm.Setup.SelectedMode = GameSessionMode.Online;
-            black.Vm.Setup.SelectedMode = GameSessionMode.Online;
-
-            await white.Vm.Setup.CreateRoomCommand.ExecuteAsync(null);
-            black.Vm.Setup.RoomIdInput = white.Vm.Setup.RoomId!;
-            await black.Vm.Setup.JoinRoomCommand.ExecuteAsync(null);
-
-            await _ui.WaitUntilAsync(() => white.Vm.Setup.HasBlack, "хост увидел гостя");
-
-            Assert.True(await white.Vm.Setup.ConfigureTimeAsync(
-                new GameSettings(GameMode.Blitz, new TimeControl(3, 0))));
-
-            await _ui.WaitUntilAsync(() => white.Vm.Setup.CanStartGame, "время выбрано");
-            await white.Vm.Setup.StartGameCommand.ExecuteAsync(null);
-
-            await _ui.WaitUntilAsync(
-                () => white.Vm.ActualSessionState == GameSessionState.Playing &&
-                      black.Vm.ActualSessionState == GameSessionState.Playing,
-                "партия началась у обоих");
-
-            return (white, black);
-        }
+        public ConnectionLossTests(ChessServerFixture server) : base(server) { }
 
         [Fact]
         public Task Rejoin_ReturnsSeat_AndCatchesUpWhatWasMissed() =>
@@ -96,7 +30,7 @@ namespace Learning_C_.Tests
                 Assert.Equal([ConfirmRequest.ConnectionClosed], white.Dialogs.Confirms);
 
                 // Reconnected → ResyncAsync → снимок с результатом
-                await _ui.WaitUntilAsync(
+                await Ui.WaitUntilAsync(
                     () => white.Vm.ActualSessionState == GameSessionState.Finished,
                     "белые узнали о сдаче из снимка после Rejoin");
 
@@ -148,7 +82,7 @@ namespace Learning_C_.Tests
                 Assert.NotNull(RoomSessionStore.Load(roomId, PieceColor.White));
 
                 await white.Connection.DisconnectAsync();
-                _server.Rooms.DeleteRoom(roomId);        // так делает ClockWatcher
+                Server.Rooms.DeleteRoom(roomId);        // так делает ClockWatcher
 
                 await white.Vm.OnConnectionClosedAsync();
 

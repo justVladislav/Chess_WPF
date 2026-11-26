@@ -11,6 +11,30 @@ namespace Learning_C_
         {
             base.OnStartup(e);
 
+            // Последняя линия обороны (D1): ошибка, которую никто не поймал,
+            // попадает в журнал, а не закрывает приложение молча
+            DispatcherUnhandledException += (_, args) =>
+            {
+                ClientLog.Error(args.Exception, "UI thread");
+                MessageBox.Show(
+                    $"Something went wrong:\n{args.Exception.Message}\n\nDetails: {ClientLog.FilePath}",
+                    "Chess", MessageBoxButton.OK, MessageBoxImage.Error);
+                args.Handled = true;
+            };
+
+            TaskScheduler.UnobservedTaskException += (_, args) =>
+            {
+                ClientLog.Error(args.Exception, "Unobserved task");
+                args.SetObserved();
+            };
+
+            // Ошибка не в потоке UI: процесс уже не спасти, но причина останется в журнале
+            AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            {
+                if (args.ExceptionObject is Exception ex)
+                    ClientLog.Error(ex, "Background thread");
+            };
+
             ClientSettings settings;
             try
             {

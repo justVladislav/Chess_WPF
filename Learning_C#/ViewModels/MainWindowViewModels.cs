@@ -35,30 +35,28 @@ namespace Learning_C_.ViewModels
             GameResult = new GameResultViewModel();
             _connection = connection;
 
-            Board.ResignRequested += async ()
-                => await OnResignRequested(); 
-            Board.DrawRequested += async()
-                => await OnDrawRequested();
-            GameResult.OnRevancheRequested += async ()
-                => await ApplyRevancheRequest();
-            GameResult.OnNewGameRequested += async ()
-                => await ApplyNewGameRequest();
+            // Асинхронные обработчики запускаются через Run: исключение внутри
+            // попадёт в журнал и строку статуса, а не уронит приложение (D1)
+            Board.ResignRequested += () => Run(OnResignRequested, "Resign");
+            Board.DrawRequested += () => Run(OnDrawRequested, "Draw offer");
+            GameResult.OnRevancheRequested += () => Run(ApplyRevancheRequest, "Rematch offer");
+            GameResult.OnNewGameRequested += () => Run(ApplyNewGameRequest, "New game offer");
 
             Board.GameEnded += ApplyGameResult;
             Board.SessionOutOfSync += OnSessionResumed;
 
             // Сервис соединения сам поднимает события в потоке UI,
             // поэтому Dispatcher в этих обработчиках не нужен.
-            _connection.MoveApplied += async move =>
-                await Board.ApplyServerMoveAsync(move);
+            _connection.MoveApplied += move =>
+                Run(() => Board.ApplyServerMoveAsync(move), "Opponent move");
 
             // После обрыва связи могли потеряться ходы, старт или конец партии
             _connection.ConnectionLost += () => Board.IsOffline = true;
 
-            _connection.Reconnected += async () =>
+            _connection.Reconnected += () =>
             {
                 Board.IsOffline = false;            // место в комнате снова наше
-                await Board.ResyncAsync();
+                Run(Board.ResyncAsync, "Resync");
             };
 
             _connection.GameFinished += result =>
@@ -68,16 +66,33 @@ namespace Learning_C_.ViewModels
             };
 
             // Предложения соперника теперь тоже обрабатывает ViewModel
-            _connection.DrawOffered += async () => await OnDrawOfferedAsync();
-            _connection.RematchOffered += async () => await OnRematchOfferedAsync();
-            _connection.NewGameOffered += async () => await OnNewGameOfferedAsync();
+            _connection.DrawOffered += () => Run(OnDrawOfferedAsync, "Draw answer");
+            _connection.RematchOffered += () => Run(OnRematchOfferedAsync, "Rematch answer");
+            _connection.NewGameOffered += () => Run(OnNewGameOfferedAsync, "New game answer");
             _connection.NewGameAccepted += ApplyNewGame;
 
             // Обрыв, который автопереподключение не вылечило, и пропавшая комната
-            _connection.ConnectionClosed += async () => await OnConnectionClosedAsync();
-            _connection.RoomLost += async () => await OnRoomLostAsync();
+            _connection.ConnectionClosed += () => Run(OnConnectionClosedAsync, "Reconnect");
+            _connection.RoomLost += () => Run(OnRoomLostAsync, "Room closed");
 
             SubscribeSessionEvents();
+        }
+
+        // Обработчик события не может вернуть Task. Задачу запускаем здесь
+        // и ловим её ошибку сами — иначе это был бы async void.
+        private void Run(Func<Task> action, string what) => _ = RunSafeAsync(action, what);
+
+        private async Task RunSafeAsync(Func<Task> action, string what)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                ClientLog.Error(ex, what);
+                Setup.StatusText = $"{what} failed: {ex.Message}";
+            }
         }
 
         private bool _recovering;
