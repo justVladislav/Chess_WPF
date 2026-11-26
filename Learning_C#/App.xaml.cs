@@ -48,6 +48,16 @@ namespace Learning_C_
                 return;
             }
 
+            // Старые файлы сессий: их комнаты давно удалены сервером (D5)
+            try
+            {
+                RoomSessionStore.DeleteStale();
+            }
+            catch (Exception ex)
+            {
+                ClientLog.Error(ex, "Delete stale sessions");
+            }
+
             // Здесь собирается всё приложение
             var connection = new ChessConnectionService(settings.ServerUrl);
             var window = new MainWindow(connection);
