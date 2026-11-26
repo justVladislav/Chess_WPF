@@ -50,6 +50,9 @@ namespace Learning_C_.ViewModels
         public event Action? ResignRequested;
         public event Action? DrawRequested;
         public event Action<GameResult>? GameEnded;
+
+        // Что сказать игроку о его ходе: отклонён сервером, не дошёл (D4)
+        public event Action<string>? StatusChanged;
         private int? _gameNumber;
 
         // Номер партии, которую показывает доска. null — локальная партия.
@@ -302,15 +305,17 @@ namespace Learning_C_.ViewModels
 
                 try
                 {
-                    bool accepted = await _connection.SendMoveAsync(
-                        roomId, from, to, promotion);
-
-                    if (!accepted)
-                        Debug.WriteLine("Server rejected move");
+                    // Доска не меняется до MoveApplied: отклонённый ход ничего не испортит
+                    if (!await _connection.SendMoveAsync(roomId, from, to, promotion))
+                        StatusChanged?.Invoke("Move rejected by server");
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Network error: {ex.Message}");
+                    ClientLog.Error(ex, "Send move");
+                    StatusChanged?.Invoke($"Move not sent: {ex.Message}");
+
+                    // Пока ход не дошёл, могли потеряться и сообщения сервера
+                    await ResyncAsync();
                 }
 
                 return;

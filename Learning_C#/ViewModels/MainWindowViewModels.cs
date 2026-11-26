@@ -43,6 +43,7 @@ namespace Learning_C_.ViewModels
             GameResult.OnNewGameRequested += () => Run(ApplyNewGameRequest, "New game offer");
 
             Board.GameEnded += ApplyGameResult;
+            Board.StatusChanged += text => Setup.StatusText = text;
             Board.SessionOutOfSync += OnSessionResumed;
 
             // Сервис соединения сам поднимает события в потоке UI,
