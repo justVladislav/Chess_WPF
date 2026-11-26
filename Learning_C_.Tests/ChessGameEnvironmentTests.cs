@@ -25,11 +25,11 @@ namespace Learning_C_.Tests
         }
 
         [Fact]
-        public void TryNormalMove_ValidPawnMove_ShouldUpdateBoard()
+        public void TryMove_ValidPawnMove_ShouldUpdateBoard()
         {
             var game = new ChessGame();
 
-            bool result = game.TryNormalMove(
+            bool result = game.TryMove(
                 new Position(6, 4), // e2
                 new Position(4, 4)); // e4
 

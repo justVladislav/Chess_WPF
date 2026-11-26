@@ -165,11 +165,17 @@ namespace Learning_C_.Services
             CurrentPlayerColor = result.Color;
             RejoinToken = result.RejoinToken;
 
-            // Сохраняем сессию между запусками приложения
-            RoomSessionStore.Save(
-                roomId,
-                result.Color,
-                result.RejoinToken);
+            // Сохраняем сессию между запусками приложения. Ошибка диска не должна
+            // превращать успешный вход в исключение (D5): без файла не будет
+            // только Rejoin после перезапуска.
+            try
+            {
+                RoomSessionStore.Save(roomId, result.Color, result.RejoinToken);
+            }
+            catch (Exception ex)
+            {
+                ClientLog.Error(ex, "Save room session");
+            }
 
             return result.Color;
         }

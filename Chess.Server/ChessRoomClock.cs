@@ -1,5 +1,4 @@
 ﻿using Chess.Core.Models;
-using System.Diagnostics;
 
 public sealed class ChessRoomClock
 {
@@ -10,8 +9,12 @@ public sealed class ChessRoomClock
     private long _lastTimestamp;
     private bool _isRunning;
 
-    public ChessRoomClock(int minutes, int incrementSeconds)
+    // Источник времени: на сервере системный, в тестах — ручной
+    private readonly TimeProvider _time;
+
+    public ChessRoomClock(int minutes, int incrementSeconds, TimeProvider? time = null)
     {
+        _time = time ?? TimeProvider.System;
         _whiteRemaining = TimeSpan.FromMinutes(minutes);
         _blackRemaining = TimeSpan.FromMinutes(minutes);
         _increment = TimeSpan.FromSeconds(incrementSeconds);
@@ -22,7 +25,7 @@ public sealed class ChessRoomClock
         if (_isRunning)
             return;
 
-        _lastTimestamp = Stopwatch.GetTimestamp();
+        _lastTimestamp = _time.GetTimestamp();
         _isRunning = true;
     }
 
@@ -37,10 +40,10 @@ public sealed class ChessRoomClock
         if (!_isRunning)
             return;
 
-        long now = Stopwatch.GetTimestamp();
+        long now = _time.GetTimestamp();
 
         TimeSpan elapsed =
-            Stopwatch.GetElapsedTime(_lastTimestamp, now);
+            _time.GetElapsedTime(_lastTimestamp, now);
 
         if (_activePlayer == PieceColor.White)
         {
@@ -82,7 +85,7 @@ public sealed class ChessRoomClock
             ? PieceColor.Black
             : PieceColor.White;
 
-        _lastTimestamp = Stopwatch.GetTimestamp();
+        _lastTimestamp = _time.GetTimestamp();
 
         return true;
     }
@@ -96,7 +99,7 @@ public sealed class ChessRoomClock
             (long)_blackRemaining.TotalMilliseconds,
             _activePlayer,
             _isRunning,
-            DateTimeOffset.UtcNow
+            _time.GetUtcNow()
         );
     }
 
@@ -123,7 +126,7 @@ public sealed class ChessRoomClock
             ? PieceColor.Black
             : PieceColor.White;
 
-        _lastTimestamp = Stopwatch.GetTimestamp();
+        _lastTimestamp = _time.GetTimestamp();
 
         return true;
     }

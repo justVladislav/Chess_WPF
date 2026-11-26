@@ -1,3 +1,4 @@
+using Chess.Core.AppConstants;
 using Chess.Core.Models;
 using Learning_C_.Services;
 using Learning_C_.Tests.Support;
@@ -190,6 +191,37 @@ namespace Learning_C_.Tests
                 await board.ApplyServerMoveAsync(Move(game: 2, ply: 1, D2, D4));
                 Assert.Equal(1, ShownMoves(board));
                 Assert.Equal(PieceColor.White, PieceAt(board, D4)?.Color);
+            });
+
+        // C2: снимок воспроизводится через TryMove — рокировка переносит и ладью
+        [Fact]
+        public Task RestoreSnapshot_ReplaysCastling_WithRook() =>
+            WithBoardAsync(board =>
+            {
+                // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O — так ходы пришли бы с сервера
+                var server = new ChessGame();
+                foreach (var (from, to) in new[]
+                {
+                    (E2, E4), (E7, E5),
+                    (new Position(7, 6), new Position(5, 5)), (new Position(0, 1), new Position(2, 2)),
+                    (new Position(7, 5), new Position(4, 2)), (new Position(0, 5), new Position(3, 2)),
+                    (new Position(7, 4), new Position(7, 6))
+                })
+                    Assert.True(server.TryMove(from, to));
+
+                var snapshot = new GameSnapshot(
+                    "TESTROOM", new TimeControl(3, 0), server.Board.MoveHistory.ToArray(),
+                    GameNumber: 1, GamePhase.Playing, Result: null, Clock: null);
+
+                board.Start(3, 0, currentGameNumber: 1, GameSessionMode.Online);
+                board.RestoreSnapshot(snapshot);
+
+                Assert.Equal(PieceType.King, PieceAt(board, new Position(7, 6))?.Type);   // g1
+                Assert.Equal(PieceType.Rook, PieceAt(board, new Position(7, 5))?.Type);   // f1
+                Assert.Null(PieceAt(board, new Position(7, 7)));                          // h1 пуст
+                Assert.Equal(7, ShownMoves(board));
+
+                return Task.CompletedTask;
             });
     }
 }

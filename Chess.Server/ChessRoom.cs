@@ -169,12 +169,10 @@ public sealed class ChessRoom
             if (_drawOfferedBy is { } by && by != playerColor)
                 _drawOfferedBy = null;
 
-            GameResult? result = Game.GetStatus() switch
-            {
-                GameStatus.Checkmate => FinishLocked(new GameResult(playerColor, GameEndReason.Checkmate)),
-                GameStatus.Stalemate => FinishLocked(new GameResult(null, GameEndReason.Stalemate)),
-                _ => null
-            };
+            // Мат, пат и ничьи по правилам (материал, 50 ходов, повторение)
+            GameResult? result = Game.GetResult() is { } end
+                ? FinishLocked(end)
+                : null;
 
             
             return new AppliedMove(_gameNumber,
@@ -220,7 +218,8 @@ public sealed class ChessRoom
 
             _clock = new ChessRoomClock(
             minutes,
-            incrementSeconds);
+            incrementSeconds,
+            _time);
 
             return true;
             
@@ -244,27 +243,21 @@ public sealed class ChessRoom
         }
     }
 
-    private ChessRoomInfo BuildInfoLocked(string roomId)
-    {
-        lock (_sync)
-        {
-            return new ChessRoomInfo(
-                roomId,
-                _whiteToken is not null,
-                _blackToken is not null,
-                _timeSettings is null
-                    ? null
-                    : new TimeControl(
-                        _timeSettings.Minutes,
-                        _timeSettings.IncrementSeconds),
-                _configuredMode,
-                _phase == GamePhase.Playing,
-                WhiteConnectionId is not null,
-                BlackConnectionId is not null
-
-            );
-        }
-    }
+    // Суффикс Locked: вызывать только под lock (_sync), сам lock не берёт
+    private ChessRoomInfo BuildInfoLocked(string roomId) =>
+        new ChessRoomInfo(
+            roomId,
+            _whiteToken is not null,
+            _blackToken is not null,
+            _timeSettings is null
+                ? null
+                : new TimeControl(
+                    _timeSettings.Minutes,
+                    _timeSettings.IncrementSeconds),
+            _configuredMode,
+            _phase == GamePhase.Playing,
+            WhiteConnectionId is not null,
+            BlackConnectionId is not null);
 
     public GameStartInfo? TryStartGame(string connectionId, string roomId)
     {
@@ -562,7 +555,7 @@ public sealed class ChessRoom
         // новая доска, новые часы, никаких старых результатов и предложений.
         Game = new ChessGame();
         _clock = new ChessRoomClock(
-            _timeSettings!.Minutes, _timeSettings.IncrementSeconds ?? 0);
+            _timeSettings!.Minutes, _timeSettings.IncrementSeconds ?? 0, _time);
         _gameResult = null;
         _drawOfferedBy = null;
         _rematchOfferedBy = null;
@@ -571,8 +564,7 @@ public sealed class ChessRoom
         _clock.Start();        
         _gameNumber++;
 
-        // GetInfo берёт тот же lock повторно — для Monitor это допустимо.
-        return new GameStartInfo(GetInfo(roomId), _gameNumber, _clock.GetSnapshot());
+        return new GameStartInfo(BuildInfoLocked(roomId), _gameNumber, _clock.GetSnapshot());
     }
 
     // Единственное место, где партия заканчивается. Вызывать только под lock (_sync).
@@ -602,7 +594,8 @@ public sealed class ChessRoom
                 ? PieceColor.White
                 : PieceColor.Black;
 
-            return FinishLocked(new GameResult(Opposite(loser), GameEndReason.Timeout));
+            // Нечем поставить мат — ничья, а не победа (B2)
+            return FinishLocked(Game.TimeoutResult(loser));
         }
     }
 

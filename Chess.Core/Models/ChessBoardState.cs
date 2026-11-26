@@ -13,12 +13,14 @@ namespace Chess.Core.Models
     public class ChessBoardState 
     {
         public ChessPiece?[,] Squares { get; } = new ChessPiece?[8, 8];
-        public Dictionary<PieceColor, Position> _kingPositions = new();
         public List<ChessMoveRecord> MoveHistory { get; } = new();
-        public MoveKind currentMoveKind { get; set; } = MoveKind.Normal;
-        public Position? EnPassantTarget { get; set; }
-        public bool IsWhiteTurn { get; set; } = true;
-        public CastlingRights Castling;
+
+        // Состояние партии читают все, а меняет только ядро (ChessGame и его правила).
+        // internal виден ещё тестам — им нужно расставлять свои позиции.
+        internal Dictionary<PieceColor, Position> KingPositions { get; } = new();
+        public Position? EnPassantTarget { get; internal set; }
+        public bool IsWhiteTurn { get; internal set; } = true;
+        internal CastlingRights Castling;   // поле, а не свойство: правила меняют флаги на месте
 
         private static readonly PieceType[] BackRank =
 {
@@ -95,9 +97,12 @@ namespace Chess.Core.Models
 
             PieceType ? capturedPieceType;
 
+            // Вид хода нужен только для записи в историю
+            MoveKind kind = MoveKind.Normal;
+
             if (isEnPassant)
             {
-                currentMoveKind = MoveKind.EnPassant;
+                kind = MoveKind.EnPassant;
                 capturedPieceType = Squares[from.Row, to.Column]?.Type;
                 Squares[from.Row, to.Column] = null;
             }
@@ -107,7 +112,7 @@ namespace Chess.Core.Models
             }
 
             if (promotion is not null)
-                currentMoveKind = MoveKind.Promotion;
+                kind = MoveKind.Promotion;
 
             // В истории ход остаётся ходом пешки, выбранная фигура — в PromotedTo
             AddMoveRecord(from,
@@ -115,7 +120,7 @@ namespace Chess.Core.Models
                             movingPiece.Type,
                             movingPiece.Color,
                             capturedPieceType,
-                            currentMoveKind,
+                            kind,
                             promotion);
 
             // На доску встаёт уже выбранная фигура
@@ -164,14 +169,6 @@ namespace Chess.Core.Models
             }
         }
 
-        public void UpdateCastleMoveKind(Position to)
-        {
-
-            if (to.Column == 6) currentMoveKind = MoveKind.KingSideCastle;
-            else currentMoveKind = MoveKind.QueenSideCastle;
-
-        }
-
         public void AddMoveRecord(Position from,
                                   Position to,
                                   PieceType piece,
@@ -199,7 +196,7 @@ namespace Chess.Core.Models
             if (piece is null || piece is not { Type: PieceType.King } king)
                 return;
 
-            _kingPositions[king.Color] = to;
+            KingPositions[king.Color] = to;
         }
     }
 }

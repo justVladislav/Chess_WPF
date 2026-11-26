@@ -11,6 +11,9 @@ namespace Learning_C_.Tests.Support
         public PieceColor? WhoResignsAnswer { get; set; }
         public PieceType? PromotionAnswer { get; set; } = PieceType.Queen;
 
+        // Если задано — отвечает вместо ConfirmAnswer (например, бросает исключение)
+        public Func<ConfirmRequest, Task<bool>>? OnConfirm { get; set; }
+
         // Что ViewModel просила показать
         public List<ConfirmRequest> Confirms { get; } = new();
         public GameResultViewModel? ShownResult { get; private set; }
@@ -22,7 +25,7 @@ namespace Learning_C_.Tests.Support
         public Task<bool> ConfirmAsync(ConfirmRequest request)
         {
             Confirms.Add(request);
-            return Task.FromResult(ConfirmAnswer);
+            return OnConfirm?.Invoke(request) ?? Task.FromResult(ConfirmAnswer);
         }
 
         public Task<PieceColor?> AskWhoResignsAsync() =>

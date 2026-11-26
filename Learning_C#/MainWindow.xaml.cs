@@ -34,22 +34,38 @@ namespace Learning_C_
                 vm.ShowSettings();
         }
 
+        // Сколько ждать отключения от сервера, прежде чем всё равно закрыться
+        private static readonly TimeSpan DisconnectTimeout = TimeSpan.FromSeconds(2);
+
+        private bool _disconnected;
+
+        // Окно не закрывается, пока не уйдёт отключение (D6): иначе процесс
+        // мог завершиться раньше, и сервер узнал бы об уходе только по таймауту.
+        // Первый Closing отменяем, отключаемся и закрываем окно ещё раз.
         private async void Window_Closing(
             object sender, CancelEventArgs e)
         {
+            if (_disconnected)
+                return;                         // второй заход — закрываемся по-настоящему
+
+            e.Cancel = true;
+
             if (_isClosing)
-                return;
+                return;                         // отключение уже идёт
 
             _isClosing = true;
 
             try
             {
-                await _chessConnection.DisconnectAsync();
+                await _chessConnection.DisconnectAsync().WaitAsync(DisconnectTimeout);
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Disconnect error: {ex.Message}");
+                ClientLog.Error(ex, "Disconnect on close");
             }
+
+            _disconnected = true;
+            Close();
         }
 
     }

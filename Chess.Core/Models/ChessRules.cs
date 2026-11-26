@@ -137,7 +137,7 @@ namespace Chess.Core.Models
             else
                 chessBoard.Castling.IsBlackKingMoved = true;
 
-            chessBoard._kingPositions[color] = end;
+            chessBoard.KingPositions[color] = end;
             _chessAttackMap.FillTheMaps(chessBoard.Squares);
 
             // В старом TryMove после успешной рокировки был ранний return.

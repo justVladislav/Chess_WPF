@@ -485,6 +485,10 @@ public partial class GameSetupViewModel : ObservableObject
 
             if (restoredColor != color)
             {
+                // Сервер токен не принял: комнаты нет или место занято. Файл больше не нужен (D5).
+                if (restoredColor is null)
+                    RoomSessionStore.Delete(id, color);
+
                 StatusText = "Session recovery rejected";
                 return;
             }

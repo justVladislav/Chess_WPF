@@ -64,6 +64,10 @@ namespace Learning_C_.ViewModels
                 GameEndReason.Timeout => $"{loser} Ran Out of Time",
                 GameEndReason.Stalemate => "by Stalemate",
                 GameEndReason.DrawAgreement => "by Agreement",
+                GameEndReason.InsufficientMaterial => "by Insufficient Material",
+                GameEndReason.FiftyMoveRule => "by the 50-Move Rule",
+                GameEndReason.ThreefoldRepetition => "by Threefold Repetition",
+                GameEndReason.TimeoutVsInsufficientMaterial => "Time Out vs Insufficient Material",
                 _ => ""
             };
         }

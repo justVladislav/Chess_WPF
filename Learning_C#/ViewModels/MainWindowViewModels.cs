@@ -35,30 +35,29 @@ namespace Learning_C_.ViewModels
             GameResult = new GameResultViewModel();
             _connection = connection;
 
-            Board.ResignRequested += async ()
-                => await OnResignRequested(); 
-            Board.DrawRequested += async()
-                => await OnDrawRequested();
-            GameResult.OnRevancheRequested += async ()
-                => await ApplyRevancheRequest();
-            GameResult.OnNewGameRequested += async ()
-                => await ApplyNewGameRequest();
+            // Асинхронные обработчики запускаются через Run: исключение внутри
+            // попадёт в журнал и строку статуса, а не уронит приложение (D1)
+            Board.ResignRequested += () => Run(OnResignRequested, "Resign");
+            Board.DrawRequested += () => Run(OnDrawRequested, "Draw offer");
+            GameResult.OnRevancheRequested += () => Run(ApplyRevancheRequest, "Rematch offer");
+            GameResult.OnNewGameRequested += () => Run(ApplyNewGameRequest, "New game offer");
 
             Board.GameEnded += ApplyGameResult;
+            Board.StatusChanged += text => Setup.StatusText = text;
             Board.SessionOutOfSync += OnSessionResumed;
 
             // Сервис соединения сам поднимает события в потоке UI,
             // поэтому Dispatcher в этих обработчиках не нужен.
-            _connection.MoveApplied += async move =>
-                await Board.ApplyServerMoveAsync(move);
+            _connection.MoveApplied += move =>
+                Run(() => Board.ApplyServerMoveAsync(move), "Opponent move");
 
             // После обрыва связи могли потеряться ходы, старт или конец партии
             _connection.ConnectionLost += () => Board.IsOffline = true;
 
-            _connection.Reconnected += async () =>
+            _connection.Reconnected += () =>
             {
                 Board.IsOffline = false;            // место в комнате снова наше
-                await Board.ResyncAsync();
+                Run(Board.ResyncAsync, "Resync");
             };
 
             _connection.GameFinished += result =>
@@ -68,16 +67,33 @@ namespace Learning_C_.ViewModels
             };
 
             // Предложения соперника теперь тоже обрабатывает ViewModel
-            _connection.DrawOffered += async () => await OnDrawOfferedAsync();
-            _connection.RematchOffered += async () => await OnRematchOfferedAsync();
-            _connection.NewGameOffered += async () => await OnNewGameOfferedAsync();
+            _connection.DrawOffered += () => Run(OnDrawOfferedAsync, "Draw answer");
+            _connection.RematchOffered += () => Run(OnRematchOfferedAsync, "Rematch answer");
+            _connection.NewGameOffered += () => Run(OnNewGameOfferedAsync, "New game answer");
             _connection.NewGameAccepted += ApplyNewGame;
 
             // Обрыв, который автопереподключение не вылечило, и пропавшая комната
-            _connection.ConnectionClosed += async () => await OnConnectionClosedAsync();
-            _connection.RoomLost += async () => await OnRoomLostAsync();
+            _connection.ConnectionClosed += () => Run(OnConnectionClosedAsync, "Reconnect");
+            _connection.RoomLost += () => Run(OnRoomLostAsync, "Room closed");
 
             SubscribeSessionEvents();
+        }
+
+        // Обработчик события не может вернуть Task. Задачу запускаем здесь
+        // и ловим её ошибку сами — иначе это был бы async void.
+        private void Run(Func<Task> action, string what) => _ = RunSafeAsync(action, what);
+
+        private async Task RunSafeAsync(Func<Task> action, string what)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                ClientLog.Error(ex, what);
+                Setup.StatusText = $"{what} failed: {ex.Message}";
+            }
         }
 
         private bool _recovering;
@@ -279,13 +295,13 @@ namespace Learning_C_.ViewModels
                     bool accepted = await _connection.TryResignAsync(roomId);
 
                     if (!accepted)
-                        Setup.StatusText = "Server rejected requested Resign";
+                        Setup.StatusText = "Resign rejected by server";
 
                     return;
                 }
                 catch (Exception ex)
                 {
-                    Setup.StatusText = $"Configuration error: {ex.Message}";
+                    Setup.StatusText = $"Resign failed: {ex.Message}";
                     return;
                 }
 
@@ -314,13 +330,13 @@ namespace Learning_C_.ViewModels
                     bool accepted = await _connection.TryDrawAsync(roomId);
 
                     if (!accepted)
-                        Setup.StatusText = "Server rejected requested Draw Offer";
+                        Setup.StatusText = "Draw offer rejected by server";
 
                     return;
                 }
                 catch (Exception ex)
                 {
-                    Setup.StatusText = $"Configuration error: {ex.Message}";
+                    Setup.StatusText = $"Draw offer failed: {ex.Message}";
                     return;
                 }
             }
@@ -365,11 +381,11 @@ namespace Learning_C_.ViewModels
                         await _connection.TryOfferRematchAsync(roomId);
 
                     if (!accepted)
-                        Setup.StatusText = "Server rejected offered rematch";
+                        Setup.StatusText = "Rematch offer rejected by server";
                 }
                 catch (Exception ex)
                 {
-                    Setup.StatusText = $"Start error: {ex.Message}";
+                    Setup.StatusText = $"Rematch offer failed: {ex.Message}";
                 }
             }
         }
@@ -396,7 +412,7 @@ namespace Learning_C_.ViewModels
                         await _connection.TryOfferNewGameAsync(roomId);
 
                     if (!accepted)
-                        Setup.StatusText = "Server rejected offered new game";
+                        Setup.StatusText = "New game offer rejected by server";
 
                 }
                 catch (Exception ex)
@@ -419,11 +435,11 @@ namespace Learning_C_.ViewModels
                 bool accepted = await _connection.TryApplyDrawOnline(roomId);
 
                 if (!accepted)
-                    Setup.StatusText = "Server rejected accepted Draw Offer";
+                    Setup.StatusText = "Draw acceptance rejected by server";
             }
             catch (Exception ex)
             {
-                Setup.StatusText = $"Draw Acception Failed: {ex.Message}";
+                Setup.StatusText = $"Draw acceptance failed: {ex.Message}";
             }
         }
 
@@ -442,7 +458,7 @@ namespace Learning_C_.ViewModels
                 bool declined = await _connection.TryDeclineDrawOnline(roomId);
 
                 if (!declined)
-                    Setup.StatusText = "Server rejected Draw Decline";
+                    Setup.StatusText = "Draw decline rejected by server";
             }
             catch (Exception ex)
             {
@@ -461,12 +477,12 @@ namespace Learning_C_.ViewModels
                 bool accepted = await _connection.TryAcceptRematchAsync(roomId);
 
                 if (!accepted)
-                    Setup.StatusText = "Server rejected an offered Rematch"; 
+                    Setup.StatusText = "Rematch acceptance rejected by server"; 
 
             }
             catch (Exception ex)
             {
-                Setup.StatusText = $"Server Failed: {ex.Message}";
+                Setup.StatusText = $"Rematch acceptance failed: {ex.Message}";
             }
         }
 
@@ -485,11 +501,11 @@ namespace Learning_C_.ViewModels
                 bool declined = await _connection.TryDeclineRematchAsync(roomId);
 
                 if (!declined)
-                    Setup.StatusText = "Server rejected Draw Decline";
+                    Setup.StatusText = "Rematch decline rejected by server";
             }
             catch (Exception ex)
             {
-                Setup.StatusText = $"Draw decline failed: {ex.Message}";
+                Setup.StatusText = $"Rematch decline failed: {ex.Message}";
             }
         }
 
@@ -556,14 +572,14 @@ namespace Learning_C_.ViewModels
                     bool newGameAccepted = await _connection.TryAcceptNewGameAsync(roomId);
 
                     if (!newGameAccepted)
-                        Setup.StatusText = "Server rejected new game acceptance";
+                        Setup.StatusText = "New game acceptance rejected by server";
                 }
                 else
                 {
                     bool newGameDeclined = await _connection.TryDeclineNewGameAsync(roomId);
 
                     if (!newGameDeclined)
-                        Setup.StatusText = "Server rejected new game decline";
+                        Setup.StatusText = "New game decline rejected by server";
                 }
             }
             catch (Exception ex)

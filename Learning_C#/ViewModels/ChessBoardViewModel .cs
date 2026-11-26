@@ -50,6 +50,9 @@ namespace Learning_C_.ViewModels
         public event Action? ResignRequested;
         public event Action? DrawRequested;
         public event Action<GameResult>? GameEnded;
+
+        // Что сказать игроку о его ходе: отклонён сервером, не дошёл (D4)
+        public event Action<string>? StatusChanged;
         private int? _gameNumber;
 
         // Номер партии, которую показывает доска. null — локальная партия.
@@ -91,10 +94,20 @@ namespace Learning_C_.ViewModels
                 oldClock.Stop();
             }
 
+            // Локально за доской двое — «White» и «Black».
+            // Онлайн важно, кто из двух я: «You» и «Opponent» (D2).
+            (string whiteName, string blackName) = mode != GameSessionMode.Online
+                ? ("White", "Black")
+                : _connection.CurrentPlayerColor == PieceColor.Black
+                    ? ("Opponent", "You")
+                    : ("You", "Opponent");
+
             HistoryPanel = new HistoryPanelViewModel(
             min,
             sec,
-            startClock: mode == GameSessionMode.Local);
+            startClock: mode == GameSessionMode.Local,
+            whiteName,
+            blackName);
 
             // Локально время считает клиент: флаг упал — партия окончена.
             // Онлайн результат по времени присылает сервер (ClockWatcher).
@@ -139,11 +152,8 @@ namespace Learning_C_.ViewModels
             if (_isFinished || SessionMode != GameSessionMode.Local)
                 return;
 
-            PieceColor winner = loser == PieceColor.White
-                ? PieceColor.Black
-                : PieceColor.White;
-
-            GameEnded?.Invoke(new GameResult(winner, GameEndReason.Timeout));
+            // Нечем поставить мат — ничья, а не победа (B2)
+            GameEnded?.Invoke(_game.TimeoutResult(loser));
         }
         private void RefreshCellsFromState()
         {
@@ -305,15 +315,17 @@ namespace Learning_C_.ViewModels
 
                 try
                 {
-                    bool accepted = await _connection.SendMoveAsync(
-                        roomId, from, to, promotion);
-
-                    if (!accepted)
-                        Debug.WriteLine("Server rejected move");
+                    // Доска не меняется до MoveApplied: отклонённый ход ничего не испортит
+                    if (!await _connection.SendMoveAsync(roomId, from, to, promotion))
+                        StatusChanged?.Invoke("Move rejected by server");
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"Network error: {ex.Message}");
+                    ClientLog.Error(ex, "Send move");
+                    StatusChanged?.Invoke($"Move not sent: {ex.Message}");
+
+                    // Пока ход не дошёл, могли потеряться и сообщения сервера
+                    await ResyncAsync();
                 }
 
                 return;
@@ -328,14 +340,8 @@ namespace Learning_C_.ViewModels
             {   
                 UpdateAfterMove();                
 
-                GameResult? result = _game.GetStatus() switch
-                {
-                    GameStatus.Checkmate => new GameResult(movingPiece.Color, GameEndReason.Checkmate),
-                    GameStatus.Stalemate => new GameResult(null, GameEndReason.Stalemate),
-                    _ => null
-                };
-
-                if (result is not null)
+                // Те же правила, что на сервере: мат, пат и ничьи по правилам
+                if (_game.GetResult() is { } result)
                     GameEnded?.Invoke(result);
 
             }
@@ -492,21 +498,9 @@ namespace Learning_C_.ViewModels
 
             foreach (ChessMoveRecord move in snapshot.Moves)
             {
-                bool accepted = move.Kind switch
-                {
-                    MoveKind.KingSideCastle or MoveKind.QueenSideCastle
-                        => restoredGame.TryCastle(
-                            move.From, move.To),
-
-                    MoveKind.Promotion
-                        => restoredGame.TryNormalMove(
-                        move.From, move.To, move.PromotedTo),
-
-                    _ => restoredGame.TryNormalMove(
-                        move.From, move.To)
-                };
-
-                if (!accepted)
+                // Тот же вход, что у живого хода: TryMove сам узнаёт рокировку,
+                // PromotedTo равен null у всех ходов, кроме превращения
+                if (!restoredGame.TryMove(move.From, move.To, move.PromotedTo))
                 {
                     throw new InvalidOperationException(
                         $"Cannot restore move: {move.From} -> {move.To}");

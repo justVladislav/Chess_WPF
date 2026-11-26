@@ -149,15 +149,7 @@ namespace Learning_C_.Tests.Support
                 connection.CurrentPlayerColor is not PieceColor color)
                 return;
 
-            string path = Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "LearningChess",
-                "Sessions",
-                $"{roomId}_{color}.json");
-
-            if (File.Exists(path))
-                File.Delete(path);
+            RoomSessionStore.Delete(roomId, color);
         }
     }
 
