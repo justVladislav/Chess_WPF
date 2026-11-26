@@ -6,6 +6,11 @@
              xmlns:local="clr-namespace:Learning_C_.Views"
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
+    <UserControl.Resources>
+        <!-- Десятые секунды на последних 10 секундах (D6) -->
+        <local:ClockTimeConverter x:Key="ClockTime"/>
+    </UserControl.Resources>
+
     <Grid>
         <Border Grid.Column="1"
                 Background="#252525"
@@ -48,7 +53,7 @@
                                Foreground="White"
                                FontSize="18"/>
 
-                    <TextBlock Text="{Binding Clock.BlackTime, StringFormat={}{0:hh\\:mm\\:ss}}"
+                    <TextBlock Text="{Binding Clock.BlackTime, Converter={StaticResource ClockTime}}"
                                Foreground="White"
                                FontSize="26"/>
                 </StackPanel>
@@ -160,7 +165,7 @@
                                Foreground="White"
                                FontSize="18"/>
 
-                    <TextBlock Text="{Binding Clock.WhiteTime, StringFormat={}{0:hh\\:mm\\:ss}}"
+                    <TextBlock Text="{Binding Clock.WhiteTime, Converter={StaticResource ClockTime}}"
                                Foreground="White"
                                FontSize="26"/>
                 </StackPanel>              
