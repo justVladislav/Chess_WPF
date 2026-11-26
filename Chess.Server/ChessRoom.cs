@@ -169,12 +169,10 @@ public sealed class ChessRoom
             if (_drawOfferedBy is { } by && by != playerColor)
                 _drawOfferedBy = null;
 
-            GameResult? result = Game.GetStatus() switch
-            {
-                GameStatus.Checkmate => FinishLocked(new GameResult(playerColor, GameEndReason.Checkmate)),
-                GameStatus.Stalemate => FinishLocked(new GameResult(null, GameEndReason.Stalemate)),
-                _ => null
-            };
+            // Мат, пат и ничьи по правилам (материал, 50 ходов, повторение)
+            GameResult? result = Game.GetResult() is { } end
+                ? FinishLocked(end)
+                : null;
 
             
             return new AppliedMove(_gameNumber,

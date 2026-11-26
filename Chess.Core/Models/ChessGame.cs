@@ -1,9 +1,19 @@
-﻿
-namespace Chess.Core.Models
-{    
+﻿using System.Text;
 
-    public enum GameEndReason { Checkmate, Stalemate, Resignation, DrawAgreement, Timeout }  
-    public enum GameStatus { InProgress, Check, Checkmate, Stalemate }
+namespace Chess.Core.Models
+{
+    // Новые значения — только в конец: по сети enum уходит числом
+    public enum GameEndReason
+    {
+        Checkmate, Stalemate, Resignation, DrawAgreement, Timeout,
+        InsufficientMaterial, FiftyMoveRule, ThreefoldRepetition
+    }
+
+    public enum GameStatus
+    {
+        InProgress, Check, Checkmate, Stalemate,
+        InsufficientMaterial, FiftyMoveRule, ThreefoldRepetition
+    }
 
     public sealed record GameResult(PieceColor? Winner, GameEndReason Reason)
     {
@@ -43,7 +53,154 @@ namespace Chess.Core.Models
             MoveService = new ChessMoveService();
             AttackMap = new ChessAttackMap(Board.Squares);
             Rules = new ChessRules(AttackMap);
+
+            RecordPosition();
         }
+
+        // ---------------- ничьи по правилам (C1) ----------------
+
+        // Полуходы подряд без взятия и без хода пешкой. 100 — это 50 ходов.
+        public int HalfMoveClock { get; private set; }
+
+        // Сколько раз встречалась каждая позиция с последнего необратимого хода
+        private readonly Dictionary<string, int> _positionCounts = new();
+        private int _currentPositionCount;
+
+        // Вызывается после каждого принятого хода — и обычного, и рокировки
+        private void AfterMove()
+        {
+            ChessMoveRecord last = Board.MoveHistory[^1];
+
+            bool irreversible = last.Piece == PieceType.Pawn || last.CapturedPiece is not null;
+            HalfMoveClock = irreversible ? 0 : HalfMoveClock + 1;
+
+            // После взятия или хода пешкой прежние позиции уже не повторятся
+            if (irreversible)
+                _positionCounts.Clear();
+
+            RecordPosition();
+        }
+
+        private void RecordPosition()
+        {
+            string key = PositionKey();
+            _positionCounts.TryGetValue(key, out int count);
+            _positionCounts[key] = _currentPositionCount = count + 1;
+        }
+
+        // Одна и та же позиция: те же фигуры на тех же клетках, тот же
+        // чей ход, те же права на рокировку и то же возможное взятие на проходе.
+        private string PositionKey()
+        {
+            var key = new StringBuilder(72);
+
+            foreach (ChessPiece? piece in Board.Squares)
+                key.Append(piece is null ? '.' : PieceChar(piece));
+
+            key.Append(SideToMove == PieceColor.White ? 'w' : 'b');
+
+            CastlingRights c = Board.Castling;
+            foreach (bool moved in new[] {
+                         c.IsWhiteKingMoved, c.IsWhiteLeftRookMoved, c.IsWhiteRightRookMoved,
+                         c.IsBlackKingMoved, c.IsBlackLeftRookMoved, c.IsBlackRightRookMoved })
+                key.Append(moved ? '0' : '1');
+
+            // Поле взятия на проходе меняет позицию, только если взять действительно можно
+            if (Board.EnPassantTarget is Position ep && CanCaptureEnPassant(ep))
+                key.Append(ep.Row).Append(ep.Column);
+
+            return key.ToString();
+        }
+
+        private bool CanCaptureEnPassant(Position ep)
+        {
+            // Бьющая пешка стоит рядом с прыгнувшей: на соседней вертикали,
+            // на одну строку позади поля взятия (белые бьют вверх, чёрные вниз)
+            int row = SideToMove == PieceColor.White ? ep.Row + 1 : ep.Row - 1;
+
+            foreach (int column in new[] { ep.Column - 1, ep.Column + 1 })
+            {
+                if (column is >= 0 and < 8 &&
+                    Board.Squares[row, column] is { Type: PieceType.Pawn } pawn &&
+                    pawn.Color == SideToMove)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static char PieceChar(ChessPiece piece)
+        {
+            char c = piece.Type switch
+            {
+                PieceType.Pawn => 'p',
+                PieceType.Knight => 'n',
+                PieceType.Bishop => 'b',
+                PieceType.Rook => 'r',
+                PieceType.Queen => 'q',
+                _ => 'k'
+            };
+
+            return piece.Color == PieceColor.White ? char.ToUpperInvariant(c) : c;
+        }
+
+        private IEnumerable<(ChessPiece Piece, int Row, int Column)> PiecesOf(PieceColor color)
+        {
+            for (int row = 0; row < 8; row++)
+                for (int column = 0; column < 8; column++)
+                    if (Board.Squares[row, column] is ChessPiece piece &&
+                        piece.Color == color &&
+                        piece.Type != PieceType.King)
+                        yield return (piece, row, column);
+        }
+
+        // Хватит ли этому цвету фигур, чтобы поставить мат голому королю:
+        // пешка, ладья, ферзь или хотя бы две лёгкие фигуры
+        public bool HasMatingMaterial(PieceColor color)
+        {
+            int minors = 0;
+
+            foreach (var (piece, _, _) in PiecesOf(color))
+            {
+                if (piece.Type is PieceType.Pawn or PieceType.Rook or PieceType.Queen)
+                    return true;
+
+                minors++;
+            }
+
+            return minors >= 2;
+        }
+
+        // Мат невозможен ни при какой игре: K–K, K+лёгкая–K,
+        // K+B–K+B со слонами одного цвета полей
+        public bool IsInsufficientMaterial()
+        {
+            if (HasMatingMaterial(PieceColor.White) || HasMatingMaterial(PieceColor.Black))
+                return false;
+
+            // Здесь у каждой стороны не больше одной лёгкой фигуры
+            var minors = PiecesOf(PieceColor.White).Concat(PiecesOf(PieceColor.Black)).ToList();
+
+            if (minors.Count <= 1)
+                return true;
+
+            return minors.All(m => m.Piece.Type == PieceType.Bishop) &&
+                   (minors[0].Row + minors[0].Column) % 2 == (minors[1].Row + minors[1].Column) % 2;
+        }
+
+        // Партия окончена этим ходом? Мат — победа сделавшего ход, остальное — ничьи.
+        public GameResult? GetResult() => GetStatus() switch
+        {
+            GameStatus.Checkmate => new GameResult(Opposite(SideToMove), GameEndReason.Checkmate),
+            GameStatus.Stalemate => new GameResult(null, GameEndReason.Stalemate),
+            GameStatus.InsufficientMaterial => new GameResult(null, GameEndReason.InsufficientMaterial),
+            GameStatus.FiftyMoveRule => new GameResult(null, GameEndReason.FiftyMoveRule),
+            GameStatus.ThreefoldRepetition => new GameResult(null, GameEndReason.ThreefoldRepetition),
+            _ => null
+        };
+
+        private static PieceColor Opposite(PieceColor color) =>
+            color == PieceColor.White ? PieceColor.Black : PieceColor.White;
 
         public bool TryNormalMove(Position from, Position to, PieceType? promotion = null)
         {
@@ -79,6 +236,7 @@ namespace Chess.Core.Models
             Rules.UpdateWhoHasMove(Board);
             Rules.UpdateCastleMoveVariables(from, Board);
             AttackMap.FillTheMaps(Board.Squares);
+            AfterMove();
 
             return true;
         }
@@ -108,6 +266,7 @@ namespace Chess.Core.Models
 
             Board.EnPassantTarget = null;
             AttackMap.FillTheMaps(Board.Squares);
+            AfterMove();
 
             return true;
         }
@@ -145,13 +304,20 @@ namespace Chess.Core.Models
             bool inCheck = IsInCheck(side);
             bool hasMoves = AttackMap.HasAnyLegalMove(side, Board);
 
-            return (inCheck, hasMoves) switch
-            {
-                (true, false) => GameStatus.Checkmate,
-                (false, false) => GameStatus.Stalemate,
-                (true, true) => GameStatus.Check,
-                _ => GameStatus.InProgress
-            };
+            // Мат важнее любой ничьей: мат последним из 50 ходов — всё равно мат
+            if (!hasMoves)
+                return inCheck ? GameStatus.Checkmate : GameStatus.Stalemate;
+
+            if (IsInsufficientMaterial())
+                return GameStatus.InsufficientMaterial;
+
+            if (HalfMoveClock >= 100)
+                return GameStatus.FiftyMoveRule;
+
+            if (_currentPositionCount >= 3)
+                return GameStatus.ThreefoldRepetition;
+
+            return inCheck ? GameStatus.Check : GameStatus.InProgress;
         }
 
         public static bool IsPromotionMove(

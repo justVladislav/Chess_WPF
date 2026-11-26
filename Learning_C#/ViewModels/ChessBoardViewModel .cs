@@ -328,14 +328,8 @@ namespace Learning_C_.ViewModels
             {   
                 UpdateAfterMove();                
 
-                GameResult? result = _game.GetStatus() switch
-                {
-                    GameStatus.Checkmate => new GameResult(movingPiece.Color, GameEndReason.Checkmate),
-                    GameStatus.Stalemate => new GameResult(null, GameEndReason.Stalemate),
-                    _ => null
-                };
-
-                if (result is not null)
+                // Те же правила, что на сервере: мат, пат и ничьи по правилам
+                if (_game.GetResult() is { } result)
                     GameEnded?.Invoke(result);
 
             }
