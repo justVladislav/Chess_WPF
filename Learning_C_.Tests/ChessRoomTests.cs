@@ -1,6 +1,5 @@
 ﻿using Chess.Core.Models;
 using Chess.Server;
-using Chess.Core.AppConstants;
 
 namespace Learning_C_.Tests
 {

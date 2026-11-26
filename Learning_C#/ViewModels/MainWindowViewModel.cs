@@ -1,5 +1,4 @@
 ﻿
-using Chess.Core.AppConstants;
 using Chess.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel; 
 using CommunityToolkit.Mvvm.Input;
@@ -17,7 +16,7 @@ namespace Learning_C_.ViewModels
         public ChessBoardViewModel Board { get; }
 
         [ObservableProperty]
-        private GameResultViewModel _GameResult;
+        private GameResultViewModel _gameResult;
 
         [ObservableProperty]
         private GameSessionState? _actualSessionState;
@@ -149,7 +148,7 @@ namespace Learning_C_.ViewModels
 
             _connection.ForgetRoom();
             Setup.LeaveRoom();
-            Board.Finish_Game();                // остановить часы
+            Board.FinishGame();                // остановить часы
             _dialogs.CloseGameResult();
 
             if (!await _dialogs.ConfirmAsync(ConfirmRequest.RoomLost))
@@ -353,7 +352,7 @@ namespace Learning_C_.ViewModels
 
             ActualSessionState = GameSessionState.Finished;
             SubscribeSessionEvents();
-            Board.Finish_Game();
+            Board.FinishGame();
             _dialogs.ShowGameResult(GameResult);
         }
 

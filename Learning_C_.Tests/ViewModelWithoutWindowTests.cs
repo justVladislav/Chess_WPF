@@ -1,5 +1,4 @@
 using System.Windows;
-using Chess.Core.AppConstants;
 using Chess.Core.Models;
 using Learning_C_.Services;
 using Learning_C_.Tests.Support;
@@ -7,17 +6,9 @@ using Learning_C_.ViewModels;
 
 namespace Learning_C_.Tests
 {
-    // Цель шага 6: «ViewModel вместо code-behind». Эти тесты описывают
-    // состояние ПОСЛЕ шага и до его завершения не проходят — поэтому помечены
-    // категорией Pending. Запуск без них:
-    //     dotnet test --filter "Category!=Pending"
-    //
-    // Окна и Application здесь нет: только сервер, сервис соединения и ViewModel.
-    // Что нужно, чтобы тесты прошли:
-    //  1) пункт 1 шага 6 — из ViewModel убраны Application.Current.Dispatcher
-    //     (в поток UI события уже переносит ChessConnectionService);
-    //  2) пункт 2 шага 6 — MainWindowViewModel сама подписывается на события
-    //     соединения и ведёт состояние сессии, без MainWindow.xaml.cs.
+    // Шаг 6 «ViewModel вместо code-behind»: ViewModel работают без окон и без
+    // Application. Здесь только сервер, сервис соединения и ViewModel —
+    // события в поток UI переносит ChessConnectionService.
     [Collection(OnlineCollection.Name)]
     public class ViewModelWithoutWindowTests : IDisposable
     {
@@ -165,7 +156,6 @@ namespace Learning_C_.Tests
             });
 
         [Fact]
-        [Trait("Category", "Pending")]
         public Task MainWindowViewModel_PlaysOnlineGame_WithoutWindow() =>
             OnUiAsync(async () =>
             {
@@ -185,9 +175,7 @@ namespace Learning_C_.Tests
                 await _ui.WaitUntilAsync(
                     () => white.ActualSessionState == GameSessionState.Playing &&
                           black.ActualSessionState == GameSessionState.Playing,
-                    "обе MainWindowViewModel перешли в Playing по GameStarted. " +
-                    "Сейчас доску запускает MainWindow.OnSessionReady — " +
-                    "эта логика должна переехать во ViewModel (шаг 6, пункт 2)");
+                    "обе MainWindowViewModel перешли в Playing по GameStarted");
 
                 Assert.Equal(GameSessionMode.Online, white.Board.SessionMode);
                 Assert.Equal(GameSessionMode.Online, black.Board.SessionMode);
@@ -198,8 +186,7 @@ namespace Learning_C_.Tests
                 await _ui.WaitUntilAsync(
                     () => white.Board.HistoryPanel.WhiteMoves.Count == 1 &&
                           black.Board.HistoryPanel.WhiteMoves.Count == 1,
-                    "ход сервера применён к обеим доскам. " +
-                    "Сейчас на MoveApplied подписано окно, а не ViewModel");
+                    "ход сервера применён к обеим доскам");
 
                 // GameFinished: ViewModel сама завершает партию
                 Assert.True(await blackConnection.TryResignAsync(roomId));

@@ -176,6 +176,8 @@ public class ChessMoveServiceTests
             new Position(1, 3), chessBoard);
 
 
+        Assert.NotNull(moves);
+
         // Ладья не может уйти в сторону и открыть шах
         Assert.DoesNotContain(moves, m =>
             m.pos == new Position(1, 4));
@@ -291,6 +293,7 @@ public class ChessMoveServiceTests
         var moves = service.GetLegalMoves(
         new Position(6, 4), chessBoard);
 
+        Assert.NotNull(moves);
         Assert.Empty(moves);
 
     }

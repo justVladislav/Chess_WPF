@@ -1,5 +1,4 @@
-﻿using Chess.Core.AppConstants;
-using Chess.Core.Models;
+﻿using Chess.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel; 
 using CommunityToolkit.Mvvm.Input;
 using Learning_C_.Services;
@@ -80,7 +79,7 @@ namespace Learning_C_.ViewModels
             GameSessionMode mode = GameSessionMode.Local)
         {
 
-            Reset_Game();
+            ResetGame();
 
             _isFinished = false;
             IsOffline = false;
@@ -128,7 +127,7 @@ namespace Learning_C_.ViewModels
 
         }
 
-        public void Finish_Game()
+        public void FinishGame()
         {
             _isFinished = true;
             HistoryPanel?.Clock?.Stop();
@@ -137,7 +136,7 @@ namespace Learning_C_.ViewModels
             ClearSelection();
         }
 
-        public void Reset_Game()
+        public void ResetGame()
         {
             _game = new ChessGame();
             RefreshCellsFromState();

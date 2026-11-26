@@ -1,4 +1,3 @@
-using Chess.Core.AppConstants;
 using Chess.Core.Models;
 using System.Diagnostics;
 using System.Security.Cryptography;
@@ -226,15 +225,6 @@ public sealed class ChessRoom
         }
     }
 
-    public TimeControl ? TryGetConfiguredTime()
-    {   
-        lock(_sync)
-        {
-            return _timeSettings;
-        }
-        
-    }  
-
     public ChessRoomInfo GetInfo(string roomId)
     {
         lock (_sync)
@@ -373,18 +363,6 @@ public sealed class ChessRoom
                 _gameResult,
                 _clock?.GetSnapshot());
 
-        }
-    }
-
-    public ClockSnapshot? TryGetClockSnapshot(string connectionId)
-    {
-        lock (_sync)
-        {
-            if (connectionId != WhiteConnectionId &&
-                connectionId != BlackConnectionId)
-                return null;
-
-            return _clock?.GetSnapshot();
         }
     }
 

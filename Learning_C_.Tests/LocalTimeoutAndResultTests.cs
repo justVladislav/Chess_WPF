@@ -1,4 +1,3 @@
-using Chess.Core.AppConstants;
 using Chess.Core.Models;
 using Learning_C_.Services;
 using Learning_C_.Tests.Support;
@@ -131,7 +130,7 @@ namespace Learning_C_.Tests
                 Assert.Equal(GameSessionState.Playing, vm.ActualSessionState);
                 Assert.Null(dialogs.ShownResult);
 
-                vm.Board.Finish_Game();       // остановить часы
+                vm.Board.FinishGame();       // остановить часы
             });
 
         [Fact]
@@ -156,7 +155,7 @@ namespace Learning_C_.Tests
                 Assert.Equal(GameSessionState.Playing, vm.ActualSessionState);
                 Assert.Null(dialogs.ShownResult);
 
-                vm.Board.Finish_Game();
+                vm.Board.FinishGame();
             });
 
         private static ChessCellViewModel Cell(ChessBoardViewModel board, Position at) =>

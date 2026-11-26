@@ -17,10 +17,10 @@ namespace Learning_C_.Models
 
         [ObservableProperty]
         private TimeSpan _blackTime;
-        public PieceColor _activePlayer = PieceColor.White;
+        private PieceColor _activePlayer = PieceColor.White;
         private bool _serverControlled;
         private bool _expired;
-        private double PlusSeconds;
+        private double _incrementSeconds;
 
         // Локальная партия: у игрока кончилось время. Аргумент — проигравший.
         // В онлайне не поднимается: время там считает сервер (ClockWatcher).
@@ -37,8 +37,8 @@ namespace Learning_C_.Models
             BlackTime = _blackRemaining;
            
             if(seconds is not null)
-                PlusSeconds = (double)seconds;
-            else { PlusSeconds = 0; }
+                _incrementSeconds = (double)seconds;
+            else { _incrementSeconds = 0; }
 
             _timer.Tick += OnTimerTick;
         }
@@ -62,14 +62,14 @@ namespace Learning_C_.Models
             {
                 _whiteRemaining =
                 _whiteRemaining - _stopwatch.Elapsed
-                + TimeSpan.FromSeconds(PlusSeconds);
+                + TimeSpan.FromSeconds(_incrementSeconds);
                 WhiteTime = _whiteRemaining;
             }               
             else
             {
                 _blackRemaining =
                  _blackRemaining - _stopwatch.Elapsed
-                 + TimeSpan.FromSeconds(PlusSeconds);
+                 + TimeSpan.FromSeconds(_incrementSeconds);
                 BlackTime = _blackRemaining;
             }
 

@@ -73,13 +73,5 @@ namespace Learning_C_.ViewModels
 
         }
 
-        public void ClearHistory()
-        {
-
-            WhiteMoves.Clear();
-            BlackMoves.Clear();
-
-        }
-
     }
 }

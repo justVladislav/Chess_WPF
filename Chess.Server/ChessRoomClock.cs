@@ -1,5 +1,7 @@
 ﻿using Chess.Core.Models;
 
+namespace Chess.Server;
+
 public sealed class ChessRoomClock
 {
     private TimeSpan _whiteRemaining;
@@ -27,12 +29,6 @@ public sealed class ChessRoomClock
 
         _lastTimestamp = _time.GetTimestamp();
         _isRunning = true;
-    }
-
-    public void Pause()
-    {
-        UpdateElapsed();
-        _isRunning = false;
     }
 
     private void UpdateElapsed()
@@ -67,27 +63,6 @@ public sealed class ChessRoomClock
         }
 
         _lastTimestamp = now;
-    }
-
-    public bool SwitchPlayer(PieceColor player)
-    {
-        UpdateElapsed();
-
-        if (!_isRunning || _activePlayer != player)
-            return false;
-
-        if (player == PieceColor.White)
-            _whiteRemaining += _increment;
-        else
-            _blackRemaining += _increment;
-
-        _activePlayer = player == PieceColor.White
-            ? PieceColor.Black
-            : PieceColor.White;
-
-        _lastTimestamp = _time.GetTimestamp();
-
-        return true;
     }
 
     public ClockSnapshot GetSnapshot()

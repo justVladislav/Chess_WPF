@@ -1,5 +1,4 @@
-﻿using Chess.Core.AppConstants;
-using Chess.Core.Models;
+﻿using Chess.Core.Models;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Chess.Server
@@ -112,23 +111,10 @@ namespace Chess.Server
                 incrementSeconds))
                 return false;
 
-            //await Clients.Group(roomId).SendAsync(
-            //    "TimeConfigured",
-            //    minutes,
-            //    incrementSeconds);
-
             await Clients.Group(roomId).
                 RoomUpdated(room.GetInfo(roomId));
 
             return true;
-        }
-
-        public TimeControl? GetConfiguredTime(string roomId)
-        {
-            if (FindRoom(ref roomId) is not { } room)
-                return null;
-
-            return room.TryGetConfiguredTime();
         }
 
         public ChessRoomInfo? GetRoomInfo(string roomId)
@@ -189,14 +175,6 @@ namespace Chess.Server
                 roomId);
         }
 
-        public ClockSnapshot? GetClockSnapshot(string roomId)
-        {
-            if (FindRoom(ref roomId) is not { } room)
-                return null;
-
-            return room.TryGetClockSnapshot(Context.ConnectionId);
-        }
-
         public async Task<bool> Resign(string roomId)
         {
             if (FindRoom(ref roomId) is not { } room)
@@ -223,8 +201,6 @@ namespace Chess.Server
             if (opponentId is null)
                 return false;
 
-            //await Clients.Client(opponentId).SendAsync("DrawOffered");
-
             await Clients.Client(opponentId).DrawOffered();
 
             return true;
@@ -239,8 +215,6 @@ namespace Chess.Server
 
             if (result is null)
                 return false;
-
-            //await Clients.Group(roomId).SendAsync("GameFinished", result);
 
             await Clients.Group(roomId).
                 GameFinished(result);
@@ -282,8 +256,6 @@ namespace Chess.Server
             if (opponentId is null)
                 return false;
 
-            //await Clients.Client(opponentId).SendAsync("RematchOffered");
-
             await Clients.Client(opponentId).RematchOffered();
 
             return true;
@@ -299,7 +271,6 @@ namespace Chess.Server
             if (start is null)
                 return false;
 
-            //await Clients.Group(roomId).SendAsync("GameStarted", start);
             await Clients.Group(roomId).
                 GameStarted(start);
             return true;

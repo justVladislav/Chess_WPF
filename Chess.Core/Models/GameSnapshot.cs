@@ -1,4 +1,4 @@
-﻿using Chess.Core.AppConstants;
+﻿using Chess.Core.Models;
 
 namespace Chess.Core.Models;
 
