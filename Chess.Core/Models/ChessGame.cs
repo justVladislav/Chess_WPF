@@ -220,7 +220,9 @@ namespace Chess.Core.Models
         private static PieceColor Opposite(PieceColor color) =>
             color == PieceColor.White ? PieceColor.Black : PieceColor.White;
 
-        public bool TryNormalMove(Position from, Position to, PieceType? promotion = null)
+        // TryNormalMove и TryCastle закрыты: генератор кладёт g1/c1 в ходы короля,
+        // и TryNormalMove(e1, g1) переставил бы короля без ладьи. Снаружи — только TryMove.
+        private bool TryNormalMove(Position from, Position to, PieceType? promotion = null)
         {
             if (Board.Squares[from.Row, from.Column]
                 is not ChessPiece movingPiece)
@@ -259,7 +261,7 @@ namespace Chess.Core.Models
             return true;
         }
 
-        public bool TryCastle(Position from, Position to)
+        private bool TryCastle(Position from, Position to)
         {
             if (Board.Squares[from.Row, from.Column]
                 is not { Type: PieceType.King } king)

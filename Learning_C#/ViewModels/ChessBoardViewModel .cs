@@ -483,21 +483,9 @@ namespace Learning_C_.ViewModels
 
             foreach (ChessMoveRecord move in snapshot.Moves)
             {
-                bool accepted = move.Kind switch
-                {
-                    MoveKind.KingSideCastle or MoveKind.QueenSideCastle
-                        => restoredGame.TryCastle(
-                            move.From, move.To),
-
-                    MoveKind.Promotion
-                        => restoredGame.TryNormalMove(
-                        move.From, move.To, move.PromotedTo),
-
-                    _ => restoredGame.TryNormalMove(
-                        move.From, move.To)
-                };
-
-                if (!accepted)
+                // Тот же вход, что у живого хода: TryMove сам узнаёт рокировку,
+                // PromotedTo равен null у всех ходов, кроме превращения
+                if (!restoredGame.TryMove(move.From, move.To, move.PromotedTo))
                 {
                     throw new InvalidOperationException(
                         $"Cannot restore move: {move.From} -> {move.To}");
