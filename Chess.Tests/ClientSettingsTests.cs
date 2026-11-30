@@ -2,8 +2,8 @@ using Chess.Wpf.Services;
 
 namespace Chess.Tests
 {
-    // A1: адрес сервера берётся из appsettings.json рядом с exe,
-    // а параметр --server в командной строке его перекрывает.
+    // The server address comes from appsettings.json next to the exe,
+    // and the --server command-line argument overrides it.
     public class ClientSettingsTests
     {
         [Fact]
@@ -37,8 +37,8 @@ namespace Chess.Tests
         [Fact]
         public void DefaultAddress_MatchesServerPort()
         {
-            // Значение по умолчанию работает, когда appsettings.json рядом с exe нет.
-            // Сервер слушает порт из Kestrel:Endpoints в Chess.Server/appsettings.json.
+            // The default works when there is no appsettings.json next to the exe.
+            // The server listens on the port from Kestrel:Endpoints in Chess.Server/appsettings.json.
             var defaults = new ClientSettings();
 
             Assert.Equal(7001, new Uri(defaults.ServerUrl).Port);

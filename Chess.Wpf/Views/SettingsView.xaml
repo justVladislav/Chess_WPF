@@ -14,7 +14,7 @@
         <BooleanToVisibilityConverter
             x:Key="BoolToVisibilityConverter"/>
 
-        <!-- Общий стиль двух Switch -->
+        <!-- Shared style of the two switches -->
         <Style x:Key="ModeSwitchStyle"
                TargetType="ToggleButton">
 
@@ -253,7 +253,7 @@
 
                 </StackPanel>
 
-                <!-- ОБЩИЙ СТАТУС КОМНАТЫ -->
+                <!-- ROOM STATUS -->
                 <TextBlock Text="{Binding Setup.StatusText}"
                            Foreground="White"
                            TextWrapping="Wrap"
@@ -261,7 +261,7 @@
 
             </StackPanel>
 
-            <!-- НАСТРОЙКИ ВРЕМЕНИ -->
+            <!-- TIME SETTINGS -->
             <StackPanel Margin="0,5,0,0">
 
                 <StackPanel.Style>

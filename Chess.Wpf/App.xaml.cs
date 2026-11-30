@@ -11,8 +11,8 @@ namespace Chess.Wpf
         {
             base.OnStartup(e);
 
-            // Последняя линия обороны (D1): ошибка, которую никто не поймал,
-            // попадает в журнал, а не закрывает приложение молча
+            // Last line of defence: an error nobody caught goes to the log
+            // instead of silently closing the app
             DispatcherUnhandledException += (_, args) =>
             {
                 ClientLog.Error(args.Exception, "UI thread");
@@ -28,7 +28,7 @@ namespace Chess.Wpf
                 args.SetObserved();
             };
 
-            // Ошибка не в потоке UI: процесс уже не спасти, но причина останется в журнале
+            // An error off the UI thread: the process cannot be saved, but the cause stays in the log
             AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             {
                 if (args.ExceptionObject is Exception ex)
@@ -48,7 +48,7 @@ namespace Chess.Wpf
                 return;
             }
 
-            // Старые файлы сессий: их комнаты давно удалены сервером (D5)
+            // Old session files: their rooms were deleted by the server long ago
             try
             {
                 RoomSessionStore.DeleteStale();
@@ -58,7 +58,7 @@ namespace Chess.Wpf
                 ClientLog.Error(ex, "Delete stale sessions");
             }
 
-            // Здесь собирается всё приложение
+            // Compose the application
             var connection = new ChessConnectionService(settings.ServerUrl);
             var window = new MainWindow(connection);
             window.DataContext = new MainWindowViewModel(

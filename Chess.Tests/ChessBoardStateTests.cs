@@ -8,7 +8,7 @@ public class ChessBoardStateTests
     [Fact]
     public void ApplyNormalMoveUnchecked_MovesPieceAndClearsSource()
     {
-        // Arrange — подготовка
+        // Arrange
         var board = new ChessBoardState();
 
         var pawn = new ChessPiece
@@ -22,10 +22,10 @@ public class ChessBoardStateTests
 
         board.Squares[from.Row, from.Column] = pawn;
 
-        // Act — выполняем действие
+        // Act
         board.ApplyNormalMoveUnchecked(from, to);
 
-        // Assert — проверяем результат
+        // Assert
         Assert.Null(board.Squares[from.Row, from.Column]);
         Assert.Same(pawn, board.Squares[to.Row, to.Column]);
     }

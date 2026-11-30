@@ -6,10 +6,10 @@ namespace Chess.Core.Models
 
         public static (int dr, int dc)[] rookDirections =
         {
-                (-1, 0),  // Вверх
-                ( 1, 0),  // Вниз
-                ( 0,-1),  // Влево
-                ( 0, 1)   // Вправо
+                (-1, 0),  // up
+                ( 1, 0),  // down
+                ( 0,-1),  // left
+                ( 0, 1)   // right
             };
 
         public static (int dr, int dc)[] bishopDirections =

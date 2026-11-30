@@ -10,10 +10,10 @@ namespace Chess.Wpf.Views
         {
             InitializeComponent();
 
-            // Новое сообщение чата должно быть видно сразу, без прокрутки руками
+            // A new chat message must be visible right away, without scrolling by hand
             ((INotifyCollectionChanged)ChatItems.Items).CollectionChanged += (_, e) =>
             {
-                // Прокручиваем после разметки: иначе новая строка ещё не измерена
+                // Scroll after layout: otherwise the new line is not measured yet
                 if (e.Action == NotifyCollectionChangedAction.Add)
                     Dispatcher.InvokeAsync(ChatScroll.ScrollToEnd, DispatcherPriority.Background);
             };

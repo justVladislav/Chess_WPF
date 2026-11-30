@@ -43,7 +43,7 @@ namespace Chess.Core.Models
             string from = ToSquare(move.From);
             string to = ToSquare(move.To);
 
-            // Превращение дописывается в конце, как в обычной нотации: e7->e8=Q
+            // Promotion goes at the end, as in standard notation: e7->e8=Q
             string promotion = move.PromotedTo is PieceType promoted
                 ? $"={PieceToChar(promoted, move.Color)}"
                 : "";

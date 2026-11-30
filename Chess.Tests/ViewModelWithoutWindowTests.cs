@@ -6,9 +6,9 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests
 {
-    // Шаг 6 «ViewModel вместо code-behind»: ViewModel работают без окон и без
-    // Application. Здесь только сервер, сервис соединения и ViewModel —
-    // события в поток UI переносит ChessConnectionService.
+    // ViewModels work without windows and without an
+    // Application. Only the server, the connection service and ViewModels here;
+    // ChessConnectionService moves events to the UI thread.
     [Collection(OnlineCollection.Name)]
     public class ViewModelWithoutWindowTests : IDisposable
     {
@@ -51,8 +51,8 @@ namespace Chess.Tests
             return connection;
         }
 
-        // Тот же путь, что проходит пользователь в окне настроек:
-        // хост создаёт комнату, гость входит, хост выбирает время.
+        // The same path the user takes in the settings window:
+        // the host creates a room, the guest joins, the host picks the time.
         private async Task PrepareRoomAsync(
             GameSetupViewModel host,
             GameSetupViewModel guest)
@@ -61,32 +61,32 @@ namespace Chess.Tests
             guest.SelectedMode = GameSessionMode.Online;
 
             await host.CreateRoomCommand.ExecuteAsync(null);
-            Assert.True(host.RoomId is not null, $"Комната не создана: {host.StatusText}");
+            Assert.True(host.RoomId is not null, $"Room not created: {host.StatusText}");
 
             guest.RoomIdInput = host.RoomId;
             await guest.JoinRoomCommand.ExecuteAsync(null);
-            Assert.True(guest.RoomId == host.RoomId, $"Гость не вошёл: {guest.StatusText}");
+            Assert.True(guest.RoomId == host.RoomId, $"Guest did not join: {guest.StatusText}");
 
             Assert.Equal(PieceColor.White, host.PlayerColor);
             Assert.Equal(PieceColor.Black, guest.PlayerColor);
 
             await _ui.WaitUntilAsync(
                 () => host.HasBlack,
-                "хост узнал о госте из RoomUpdated");
+                "the host learned about the guest from RoomUpdated");
 
             Assert.True(await host.ConfigureTimeAsync(
                 new GameSettings(GameMode.Blitz, new TimeControl(3, 0))));
 
             await _ui.WaitUntilAsync(
                 () => host.CanStartGame && guest.IsTimeConfigured,
-                "оба игрока узнали о выбранном времени из RoomUpdated");
+                "both players learned about the chosen time from RoomUpdated");
         }
 
         [Fact]        
         public Task GameSetupViewModel_FollowsServer_WithoutApplication() =>
             OnUiAsync(async () =>
             {
-                // Условие шага 6: «GameSetupViewModel создаётся в тесте без Application»
+                // GameSetupViewModel is created in a test without an Application
                 Assert.Null(Application.Current);
 
                 var host = new GameSetupViewModel(NewConnection());
@@ -94,7 +94,6 @@ namespace Chess.Tests
 
                 var hostGames = new List<int>();
                 var guestGames = new List<int>();
-                // стало
                 host.SessionReady += start => hostGames.Add(start.GameNumber);
                 guest.SessionReady += start => guestGames.Add(start.GameNumber);
 
@@ -105,7 +104,7 @@ namespace Chess.Tests
 
                 await _ui.WaitUntilAsync(
                     () => hostGames.Count == 1 && guestGames.Count == 1,
-                    "SessionReady первой партии у обоих игроков");
+                    "first game SessionReady at both players");
 
                 Assert.Equal([1], hostGames);
                 Assert.Equal([1], guestGames);
@@ -113,8 +112,8 @@ namespace Chess.Tests
                 Assert.True(guest.IsStarted);
             });
 
-        // Исходная ошибка из раздела 2 плана: после реванша новая партия
-        // начиналась только у хоста. Теперь старт определяет номер партии.
+        // The original bug: after a rematch the new game
+        // started only at the host. Now the game number decides the start.
         [Fact]
         public Task GameSetupViewModel_Rematch_RaisesSessionReadyForBothPlayers() =>
             OnUiAsync(async () =>
@@ -128,7 +127,6 @@ namespace Chess.Tests
                 var hostGames = new List<int>();
                 var guestGames = new List<int>();
 
-                // стало
                 host.SessionReady += start => hostGames.Add(start.GameNumber);
                 guest.SessionReady += start => guestGames.Add(start.GameNumber);
 
@@ -138,18 +136,18 @@ namespace Chess.Tests
 
                 await _ui.WaitUntilAsync(
                     () => hostGames.Count == 1 && guestGames.Count == 1,
-                    "SessionReady первой партии у обоих игроков");
+                    "first game SessionReady at both players");
 
                 string roomId = host.RoomId!;
 
-                // Гость сдаётся и предлагает реванш, хост принимает
+                // The guest resigns and offers a rematch, the host accepts
                 Assert.True(await guestConnection.TryResignAsync(roomId));
                 Assert.True(await guestConnection.TryOfferRematchAsync(roomId));
                 Assert.True(await hostConnection.TryAcceptRematchAsync(roomId));
 
                 await _ui.WaitUntilAsync(
                     () => hostGames.Count == 2 && guestGames.Count == 2,
-                    "SessionReady реванша у обоих игроков — и у хоста, и у гостя");
+                    "rematch SessionReady at both players, the host and the guest");
 
                 Assert.Equal([1, 2], hostGames);
                 Assert.Equal([1, 2], guestGames);
@@ -169,32 +167,32 @@ namespace Chess.Tests
 
                 string roomId = white.Setup.RoomId!;
 
-                // GameStarted: ViewModel сама запускает доску и переходит в Playing
+                // GameStarted: the ViewModel starts the board and moves to Playing itself
                 await white.Setup.StartGameCommand.ExecuteAsync(null);
 
                 await _ui.WaitUntilAsync(
                     () => white.ActualSessionState == GameSessionState.Playing &&
                           black.ActualSessionState == GameSessionState.Playing,
-                    "обе MainWindowViewModel перешли в Playing по GameStarted");
+                    "both MainWindowViewModels moved to Playing on GameStarted");
 
                 Assert.Equal(GameSessionMode.Online, white.Board.SessionMode);
                 Assert.Equal(GameSessionMode.Online, black.Board.SessionMode);
 
-                // MoveApplied: ViewModel сама применяет ход сервера к доске
+                // MoveApplied: the ViewModel applies the server move to the board itself
                 Assert.True(await whiteConnection.SendMoveAsync(roomId, E2, E4));
 
                 await _ui.WaitUntilAsync(
                     () => white.Board.HistoryPanel.WhiteMoves.Count == 1 &&
                           black.Board.HistoryPanel.WhiteMoves.Count == 1,
-                    "ход сервера применён к обеим доскам");
+                    "the server move is applied to both boards");
 
-                // GameFinished: ViewModel сама завершает партию
+                // GameFinished: the ViewModel ends the game itself
                 Assert.True(await blackConnection.TryResignAsync(roomId));
 
                 await _ui.WaitUntilAsync(
                     () => white.ActualSessionState == GameSessionState.Finished &&
                           black.ActualSessionState == GameSessionState.Finished,
-                    "обе MainWindowViewModel перешли в Finished по GameFinished");
+                    "both MainWindowViewModels moved to Finished on GameFinished");
             });
 
         [Fact]

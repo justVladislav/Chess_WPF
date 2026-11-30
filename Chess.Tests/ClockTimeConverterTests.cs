@@ -2,7 +2,7 @@ using Chess.Wpf.Views;
 
 namespace Chess.Tests
 {
-    // D6: на последних 10 секундах часы показывают десятые
+    // In the last 10 seconds the clock shows tenths
     public class ClockTimeConverterTests
     {
         [Theory]
@@ -11,7 +11,7 @@ namespace Chess.Tests
         [InlineData(10_000, "0:10")]
         [InlineData(9_450, "0:09.4")]
         [InlineData(0, "0:00.0")]
-        [InlineData(-300, "0:00.0")]      // флаг упал между тиками
+        [InlineData(-300, "0:00.0")]      // the flag fell between ticks
         public void Format_ShowsTenthsOnlyAtTheEnd(int milliseconds, string expected) =>
             Assert.Equal(expected, ClockTimeConverter.Format(TimeSpan.FromMilliseconds(milliseconds)));
     }

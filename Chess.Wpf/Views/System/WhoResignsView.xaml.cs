@@ -6,7 +6,7 @@ using System.Windows;
 namespace Chess.Wpf.Views.Dialogs
 {
     /// <summary>
-    /// Логика взаимодействия для WhoResignsView.xaml
+    /// Interaction logic for WhoResignsView.xaml
     /// </summary>
     public partial class WhoResignsView : Window
     {

@@ -2,12 +2,12 @@
 
 namespace Chess.Core.Models
 {
-    // Новые значения — только в конец: по сети enum уходит числом
+    // Append new values only at the end: the enum goes over the network as a number
     public enum GameEndReason
     {
         Checkmate, Stalemate, Resignation, DrawAgreement, Timeout,
         InsufficientMaterial, FiftyMoveRule, ThreefoldRepetition,
-        TimeoutVsInsufficientMaterial      // флаг упал, но сопернику нечем поставить мат
+        TimeoutVsInsufficientMaterial      // flag fell, but the opponent cannot possibly mate
     }
 
     public enum GameStatus
@@ -26,23 +26,22 @@ namespace Chess.Core.Models
     {   
         public ChessBoardState Board { get; }
 
-        // Внутренние части ядра. Снаружи правила спрашивают через методы ниже,
-        // чтобы клиент и сервер не повторяли их у себя.
+        // Core internals. Callers ask about the rules through the methods below,
+        // so the client and the server do not duplicate them.
         private ChessMoveService MoveService { get; }
         private ChessAttackMap AttackMap { get; }
         private ChessRules Rules { get; }
 
-        // Чей сейчас ход
         public PieceColor SideToMove =>
             Board.IsWhiteTurn ? PieceColor.White : PieceColor.Black;
 
-        // Стоит ли король этого цвета под боем
+        // Is the king of this color in check
         public bool IsInCheck(PieceColor color) =>
             AttackMap.IsAttacked(
                 Board.KingPositions[color],
                 color == PieceColor.White ? PieceColor.Black : PieceColor.White);
 
-        // Куда может пойти фигура с клетки from — для подсветки ходов
+        // Squares the piece on `from` can move to, for move highlighting
         public IReadOnlyList<PosAndIsAttackedCell>? GetLegalMoves(Position from) =>
             MoveService.GetLegalMoves(from, Board);
 
@@ -58,16 +57,16 @@ namespace Chess.Core.Models
             RecordPosition();
         }
 
-        // ---------------- ничьи по правилам (C1) ----------------
+        #region Draws by rule
 
-        // Полуходы подряд без взятия и без хода пешкой. 100 — это 50 ходов.
+        // Consecutive half-moves without a capture or a pawn move. 100 means 50 moves.
         public int HalfMoveClock { get; private set; }
 
-        // Сколько раз встречалась каждая позиция с последнего необратимого хода
+        // How many times each position occurred since the last irreversible move
         private readonly Dictionary<string, int> _positionCounts = new();
         private int _currentPositionCount;
 
-        // Вызывается после каждого принятого хода — и обычного, и рокировки
+        // Called after every accepted move, castling included
         private void AfterMove()
         {
             ChessMoveRecord last = Board.MoveHistory[^1];
@@ -75,7 +74,7 @@ namespace Chess.Core.Models
             bool irreversible = last.Piece == PieceType.Pawn || last.CapturedPiece is not null;
             HalfMoveClock = irreversible ? 0 : HalfMoveClock + 1;
 
-            // После взятия или хода пешкой прежние позиции уже не повторятся
+            // After a capture or a pawn move, earlier positions cannot repeat
             if (irreversible)
                 _positionCounts.Clear();
 
@@ -89,8 +88,8 @@ namespace Chess.Core.Models
             _positionCounts[key] = _currentPositionCount = count + 1;
         }
 
-        // Одна и та же позиция: те же фигуры на тех же клетках, тот же
-        // чей ход, те же права на рокировку и то же возможное взятие на проходе.
+        // The same position: same pieces on the same squares, same side to move,
+        // same castling rights and the same possible en passant capture.
         private string PositionKey()
         {
             var key = new StringBuilder(72);
@@ -100,7 +99,7 @@ namespace Chess.Core.Models
 
             key.Append(SideToMove == PieceColor.White ? 'w' : 'b');
 
-            // Права на рокировку: 1 — король и ладья ещё не ходили
+            // Castling rights: 1 means the king and the rook have not moved yet
             CastlingRights c = Board.Castling;
             key.Append(c.IsWhiteKingMoved ? '0' : '1')
                .Append(c.IsWhiteLeftRookMoved ? '0' : '1')
@@ -109,7 +108,7 @@ namespace Chess.Core.Models
                .Append(c.IsBlackLeftRookMoved ? '0' : '1')
                .Append(c.IsBlackRightRookMoved ? '0' : '1');
 
-            // Поле взятия на проходе меняет позицию, только если взять действительно можно
+            // The en passant square changes the position only if the capture is actually possible
             if (Board.EnPassantTarget is Position ep && CanCaptureEnPassant(ep))
                 key.Append(ep.Row).Append(ep.Column);
 
@@ -118,8 +117,8 @@ namespace Chess.Core.Models
 
         private bool CanCaptureEnPassant(Position ep)
         {
-            // Бьющая пешка стоит рядом с прыгнувшей: на соседней вертикали,
-            // на одну строку позади поля взятия (белые бьют вверх, чёрные вниз)
+            // The capturing pawn stands next to the pawn that jumped: on a neighbouring file,
+            // one rank behind the en passant square (White captures upwards, Black downwards)
             int row = SideToMove == PieceColor.White ? ep.Row + 1 : ep.Row - 1;
 
             return IsOwnPawn(row, ep.Column - 1) || IsOwnPawn(row, ep.Column + 1);
@@ -155,8 +154,8 @@ namespace Chess.Core.Models
                         yield return (piece, row, column);
         }
 
-        // Хватит ли этому цвету фигур, чтобы поставить мат голому королю:
-        // пешка, ладья, ферзь или хотя бы две лёгкие фигуры
+        // Does this color have enough material to mate a bare king:
+        // a pawn, a rook, a queen or at least two minor pieces
         public bool HasMatingMaterial(PieceColor color)
         {
             int minors = 0;
@@ -172,14 +171,14 @@ namespace Chess.Core.Models
             return minors >= 2;
         }
 
-        // Мат невозможен ни при какой игре: K–K, K+лёгкая–K,
-        // K+B–K+B со слонами одного цвета полей
+        // Mate is impossible with any play: K–K, K+minor–K,
+        // K+B–K+B with bishops on squares of the same color
         public bool IsInsufficientMaterial()
         {
             if (HasMatingMaterial(PieceColor.White) || HasMatingMaterial(PieceColor.Black))
                 return false;
 
-            // Здесь у каждой стороны не больше одной лёгкой фигуры
+            // Here each side has at most one minor piece
             var minors = PiecesOf(PieceColor.White).Concat(PiecesOf(PieceColor.Black)).ToList();
 
             if (minors.Count <= 1)
@@ -189,7 +188,9 @@ namespace Chess.Core.Models
                    (minors[0].Row + minors[0].Column) % 2 == (minors[1].Row + minors[1].Column) % 2;
         }
 
-        // Партия окончена этим ходом? Мат — победа сделавшего ход, остальное — ничьи.
+        #endregion
+
+        // Is the game over after this move? Checkmate is a win for the side that moved; the rest are draws.
         public GameResult? GetResult() => GetStatus() switch
         {
             GameStatus.Checkmate => new GameResult(Opposite(SideToMove), GameEndReason.Checkmate),
@@ -200,14 +201,14 @@ namespace Chess.Core.Models
             _ => null
         };
 
-        // Флаг упал (B2). По правилам FIDE это ничья, если у соперника
-        // нет никакой возможности поставить мат.
+        // The flag fell. Under FIDE rules this is a draw if the opponent
+        // has no way at all to checkmate.
         public GameResult TimeoutResult(PieceColor loser)
         {
             PieceColor winner = Opposite(loser);
 
-            // Одной лёгкой фигурой мат возможен, только если у проигравшего
-            // есть свои фигуры, которые заблокируют его короля
+            // With a single minor piece mate is only possible if the loser
+            // has pieces of their own that can block their king
             bool winnerCanMate =
                 HasMatingMaterial(winner) ||
                 (PiecesOf(winner).Any() && PiecesOf(loser).Any());
@@ -220,8 +221,8 @@ namespace Chess.Core.Models
         private static PieceColor Opposite(PieceColor color) =>
             color == PieceColor.White ? PieceColor.Black : PieceColor.White;
 
-        // TryNormalMove и TryCastle закрыты: генератор кладёт g1/c1 в ходы короля,
-        // и TryNormalMove(e1, g1) переставил бы короля без ладьи. Снаружи — только TryMove.
+        // TryNormalMove and TryCastle are private: the generator puts g1/c1 among the king's moves,
+        // and TryNormalMove(e1, g1) would move the king without the rook. From outside, use TryMove only.
         private bool TryNormalMove(Position from, Position to, PieceType? promotion = null)
         {
             if (Board.Squares[from.Row, from.Column]
@@ -246,7 +247,6 @@ namespace Chess.Core.Models
                                   or PieceType.Bishop or PieceType.Knight))
                 return false;
 
-            // Ход проверен, теперь применяем его
             Rules.RegisterCapturedRook(
                 Board.Squares[to.Row, to.Column], to, Board);
 
@@ -323,7 +323,7 @@ namespace Chess.Core.Models
             bool inCheck = IsInCheck(side);
             bool hasMoves = AttackMap.HasAnyLegalMove(side, Board);
 
-            // Мат важнее любой ничьей: мат последним из 50 ходов — всё равно мат
+            // Checkmate beats any draw: mate on the last of the 50 moves is still mate
             if (!hasMoves)
                 return inCheck ? GameStatus.Checkmate : GameStatus.Stalemate;
 

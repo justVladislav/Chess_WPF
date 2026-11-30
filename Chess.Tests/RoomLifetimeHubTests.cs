@@ -4,9 +4,9 @@ using Chess.Tests.Support;
 
 namespace Chess.Tests
 {
-    // A4 из remain_to_do, уровень хаба и ChessRoomManager:
-    // словарь «соединение → комната», отключение только из своей комнаты
-    // и удаление брошенных комнат тем же обходом, что делает ClockWatcher.
+    // Hub and ChessRoomManager level:
+    // the "connection → room" map, disconnects only from one's own room,
+    // and removing abandoned rooms with the same sweep ClockWatcher does.
     public class RoomLifetimeHubTests
     {
         private const string White = "conn-white";
@@ -23,7 +23,7 @@ namespace Chess.Tests
             _env = new FakeHubEnvironment(_time);
         }
 
-        // Один проход ClockWatcher по комнатам: те же вызовы в том же порядке
+        // One ClockWatcher pass over the rooms: the same calls in the same order
         private void Sweep()
         {
             foreach (var (roomId, room) in _env.Rooms.Snapshot())
@@ -60,7 +60,7 @@ namespace Chess.Tests
             return (roomId, w.RejoinToken, b.RejoinToken);
         }
 
-        // ---------- удаление комнат ----------
+        #region Room deletion
 
         [Fact]
         public void Sweep_DeletesRoomNobodyJoined_AfterLobbyGrace()
@@ -81,7 +81,7 @@ namespace Chess.Tests
         {
             var (roomId, _, _) = await CreateRoomWithPlayersAsync();
 
-            // Отметку времени ставит OnDisconnectedAsync, а не конструктор комнаты
+            // OnDisconnectedAsync sets the timestamp, not the room constructor
             _time.Advance(TimeSpan.FromSeconds(80));
             await _env.HubFor(White).OnDisconnectedAsync(null);
             await _env.HubFor(Black).OnDisconnectedAsync(null);
@@ -156,7 +156,9 @@ namespace Chess.Tests
             Assert.True(await _env.HubFor(White).StartGame(busy));
         }
 
-        // ---------- одно соединение — одна комната ----------
+#endregion
+
+        #region One connection, one room
 
         [Fact]
         public async Task JoinRoom_SameRoomTwice_ReturnsSameSeat()
@@ -180,12 +182,14 @@ namespace Chess.Tests
 
             Assert.Null(await _env.HubFor(White).JoinRoom(second));
 
-            // Во второй комнате место не занято, в первой игрок на месте
+            // In the second room the seat is free, in the first the player is seated
             Assert.False(Info(second).HasWhite);
             Assert.True(Info(first).WhiteOnline);
         }
 
-        // ---------- отключение ----------
+#endregion
+
+        #region Disconnect
 
         [Fact]
         public async Task OnDisconnected_AffectsOnlyOwnRoom()
@@ -219,7 +223,7 @@ namespace Chess.Tests
         [Fact]
         public async Task OnDisconnected_OfReplacedConnection_KeepsNewConnectionOnline()
         {
-            // Клиент переподключился раньше, чем сервер заметил обрыв старого соединения
+            // The client reconnected before the server noticed the old connection dropped
             var (roomId, _, blackToken) = await CreateRoomWithPlayersAsync();
             Assert.NotNull(await _env.HubFor("conn-black-2").JoinRoom(roomId, blackToken));
             _env.ForgetDeliveries();
@@ -237,7 +241,7 @@ namespace Chess.Tests
             Assert.NotNull(await _env.HubFor("conn-black-2").JoinRoom(roomId, blackToken));
             await _env.HubFor(White).OnDisconnectedAsync(null);
 
-            // Старое соединение чёрных закрылось, но чёрные в сети через новое
+            // Black's old connection closed, but Black is online through the new one
             await _env.HubFor(Black).OnDisconnectedAsync(null);
 
             _time.Advance(TimeSpan.FromHours(1));
@@ -245,5 +249,7 @@ namespace Chess.Tests
 
             Assert.True(RoomExists(roomId));
         }
+
+        #endregion
     }
 }

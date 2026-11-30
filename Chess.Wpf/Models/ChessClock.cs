@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel; // Если используете CommunityToolkit
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using System.Diagnostics;
 using Chess.Core.Models;
 
@@ -22,8 +22,8 @@ namespace Chess.Wpf.Models
         private bool _expired;
         private double _incrementSeconds;
 
-        // Локальная партия: у игрока кончилось время. Аргумент — проигравший.
-        // В онлайне не поднимается: время там считает сервер (ClockWatcher).
+        // Local game: a player ran out of time. The argument is the loser.
+        // Not raised online: there the server keeps time (ClockWatcher).
         public event Action<PieceColor>? TimeExpired;
 
         public bool IsExpired => _expired;
@@ -102,10 +102,10 @@ namespace Chess.Wpf.Models
             CheckExpired();
         }
 
-        // Проверить флаг прямо сейчас, не дожидаясь следующего тика.
-        // Доска вызывает это перед локальным ходом: ход, сделанный
-        // после падения флага (между тиками), не должен пройти.
-        // true — время активного игрока вышло (событие поднято один раз).
+        // Check the flag right now, without waiting for the next tick.
+        // The board calls this before a local move: a move made after
+        // the flag fell (between ticks) must not go through.
+        // true: the active player's time is up (the event is raised once).
         public bool CheckExpired()
         {
             if (_serverControlled)

@@ -12,14 +12,14 @@ public sealed record SavedRoomSession(
     string RejoinToken
 );
 
-// Сессии для Rejoin после перезапуска: %LOCALAPPDATA%\ChessWpf\Sessions.
-// Токен хранится зашифрованным через DPAPI (D5): прочитать его может только
-// тот же пользователь Windows на том же компьютере.
+// Sessions for Rejoin after a restart: %LOCALAPPDATA%\ChessWpf\Sessions.
+// The token is encrypted with DPAPI: only the same Windows user
+// on the same computer can read it.
 public static class RoomSessionStore
 {
-    // Сколько живёт файл без обновления. Комната, из которой ушли оба игрока,
-    // удаляется через ChessRoom.GameGrace (10 минут) — токен старше суток
-    // почти наверняка мёртв.
+    // How long a file lives without updates. A room both players left
+    // is deleted after ChessRoom.GameGrace (10 minutes), so a token older
+    // than a day is almost certainly dead.
     public static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
 
     private static readonly string Folder = Path.Combine(
@@ -28,11 +28,11 @@ public static class RoomSessionStore
         "ChessWpf",
         "Sessions");
 
-    // Дополнительный «ключ» DPAPI: чужая программа того же пользователя,
-    // вызвав Unprotect без него, токен не получит
+    // Extra DPAPI entropy: another program of the same user
+    // calling Unprotect without it does not get the token
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ChessWpf.RejoinToken");
 
-    // Что лежит в файле. Токен — только в зашифрованном виде.
+    // What the file holds. The token is stored encrypted only.
     private sealed record StoredSession(string RoomId, PieceColor Color, string ProtectedToken);
 
     public static string PathFor(
@@ -65,7 +65,7 @@ public static class RoomSessionStore
         File.WriteAllText(PathFor(roomId, color), JsonSerializer.Serialize(stored));
     }
 
-    // Комнаты больше нет или сервер отверг токен: файл не нужен
+    // The room is gone or the server rejected the token: the file is not needed
     public static void Delete(
         string roomId,
         PieceColor color)
@@ -76,8 +76,8 @@ public static class RoomSessionStore
             File.Delete(path);
     }
 
-    // null — сессии нет, файл старого формата (токен открытым текстом)
-    // или его зашифровал другой пользователь
+    // null: no session, an old-format file (plain-text token)
+    // or one encrypted by another user
     public static SavedRoomSession? Load(
         string roomId,
         PieceColor color)
@@ -106,7 +106,7 @@ public static class RoomSessionStore
         }
     }
 
-    // При запуске клиента: убрать файлы, которые не обновлялись дольше MaxAge
+    // On client start: remove files not updated for longer than MaxAge
     public static void DeleteStale()
     {
         if (!Directory.Exists(Folder))
@@ -123,7 +123,7 @@ public static class RoomSessionStore
             }
             catch (IOException)
             {
-                // Файл занят — уберём при следующем запуске
+                // File in use: remove it on the next start
             }
             catch (UnauthorizedAccessException)
             {

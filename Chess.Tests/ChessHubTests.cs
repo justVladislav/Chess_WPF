@@ -4,9 +4,9 @@ using Chess.Tests.Support;
 
 namespace Chess.Tests
 {
-    // Шаг 3: типизированный хаб. Проверяем, какие сообщения IChessClient
-    // и кому отправляет каждый метод хаба. Сеть не нужна: хаб вызывается
-    // напрямую, а доставку записывает FakeHubEnvironment.
+    // The typed hub: which IChessClient messages each hub method sends
+    // and to whom. No network: the hub is called directly
+    // and FakeHubEnvironment records the deliveries.
     public class ChessHubTests
     {
         private const string White = "conn-white";
@@ -20,7 +20,7 @@ namespace Chess.Tests
         private static readonly Position D2 = new(6, 3);
         private static readonly Position D4 = new(4, 3);
 
-        // Время комнат идёт только по команде теста (места гостя, удаление комнат)
+        // Room time moves only when the test says so (guest seats, room deletion)
         private readonly ManualTimeProvider _time = new();
         private readonly FakeHubEnvironment _env;
 
@@ -29,7 +29,7 @@ namespace Chess.Tests
             _env = new FakeHubEnvironment(_time);
         }
 
-        // Комната с двумя игроками и настроенным временем, партия ещё не запущена.
+        // A room with two players and a time control set, the game not started yet.
         private async Task<string> CreateReadyRoomAsync()
         {
             string roomId = _env.HubFor(White).CreateRoom();
@@ -52,7 +52,7 @@ namespace Chess.Tests
             return roomId;
         }
 
-        // Соединение получило ровно одно сообщение — с этим именем и таким типом данных.
+        // The connection received exactly one message, with this name and this payload type.
         private T OnlyMessage<T>(string connectionId, string message)
         {
             Delivery delivery = Assert.Single(_env.ReceivedBy(connectionId));
@@ -69,7 +69,7 @@ namespace Chess.Tests
             Assert.Null(delivery.Payload);
         }
 
-        // ---------- вход, настройка, старт ----------
+        #region Join, configure, start
 
         [Fact]
         public async Task JoinRoom_BroadcastsRoomUpdatedToEveryoneInRoom()
@@ -83,7 +83,7 @@ namespace Chess.Tests
             RoomJoinResult? black = await _env.HubFor(Black).JoinRoom(roomId);
             Assert.Equal(PieceColor.Black, black?.Color);
 
-            // О втором игроке узнают оба: и вошедший, и тот, кто уже был в комнате
+            // Both learn about the second player: the one who joined and the one already in the room
             foreach (string player in new[] { White, Black })
             {
                 ChessRoomInfo info = OnlyMessage<ChessRoomInfo>(
@@ -114,7 +114,7 @@ namespace Chess.Tests
 
             Assert.True(await _env.HubFor(White).ConfigureTime(roomId, GameMode.Blitz, 3, 2));
 
-            // Отдельного TimeConfigured больше нет: время приходит внутри RoomUpdated
+            // No separate TimeConfigured any more: the time comes inside RoomUpdated
             foreach (string player in new[] { White, Black })
             {
                 ChessRoomInfo info = OnlyMessage<ChessRoomInfo>(
@@ -170,17 +170,19 @@ namespace Chess.Tests
             Assert.Empty(_env.AllDeliveries);
         }
 
-        // ---------- ходы ----------
+#endregion
+
+        #region Moves
 
         [Fact]
         public async Task MakeMove_Accepted_BroadcastsExactlyOneMoveApplied()
         {
             string roomId = await CreateStartedGameAsync();
-            _env.HubFor(Outsider);   // соединение есть, но в комнату не входило
+            _env.HubFor(Outsider);   // connected, but never joined the room
 
             Assert.True(await _env.HubFor(White).MakeMove(roomId, E2, E4));
 
-            // Одно сообщение на ход: координаты, номера и часы приходят вместе
+            // One message per move: coordinates, numbers and clocks come together
             foreach (string player in new[] { White, Black })
             {
                 AppliedMove move = OnlyMessage<AppliedMove>(
@@ -203,16 +205,16 @@ namespace Chess.Tests
         {
             string roomId = await CreateStartedGameAsync();
 
-            // Не своя очередь
+            // Not their turn
             Assert.False(await _env.HubFor(Black).MakeMove(roomId, E7, E5));
 
-            // Не участник комнаты
+            // Not a room member
             Assert.False(await _env.HubFor(Outsider).MakeMove(roomId, E2, E4));
 
-            // Ход не по правилам: пешка на три поля
+            // Illegal move: a pawn three squares forward
             Assert.False(await _env.HubFor(White).MakeMove(roomId, E2, new Position(3, 4)));
 
-            // Комнаты с таким номером нет
+            // No room with this ID
             Assert.False(await _env.HubFor(White).MakeMove("ZZZZZZZZ", E2, E4));
 
             Assert.Empty(_env.AllDeliveries);
@@ -239,8 +241,8 @@ namespace Chess.Tests
 
             Assert.True(await _env.HubFor(White).MakeMove(sloppyRoomId, E2, E4));
 
-            // Сообщение ушло в ту же группу, в которую игроки входили:
-            // FindRoom обязан нормализовать номер и для рассылки тоже.
+            // The message went to the same group the players joined:
+            // FindRoom must normalize the ID for broadcasting too.
             OnlyMessage<AppliedMove>(White, nameof(IChessClient.MoveApplied));
             OnlyMessage<AppliedMove>(Black, nameof(IChessClient.MoveApplied));
         }
@@ -262,7 +264,9 @@ namespace Chess.Tests
             Assert.All(seenByBlack, m => Assert.Equal(1, m.GameNumber));
         }
 
-        // ---------- конец партии ----------
+#endregion
+
+        #region Game end
 
         [Fact]
         public async Task Resign_BroadcastsGameFinishedToBothPlayers()
@@ -289,8 +293,8 @@ namespace Chess.Tests
 
             AssertOnlyMessageWithoutPayload(White, nameof(IChessClient.DrawOffered));
 
-            // Предложивший не должен получать собственное предложение:
-            // иначе у него самого откроется диалог «соперник предлагает ничью».
+            // The offerer must not receive their own offer:
+            // otherwise they would see the "opponent offers a draw" dialog themselves.
             Assert.Empty(_env.ReceivedBy(Black));
         }
 
@@ -325,7 +329,9 @@ namespace Chess.Tests
             Assert.Empty(_env.AllDeliveries);
         }
 
-        // ---------- реванш ----------
+#endregion
+
+        #region Rematch
 
         [Fact]
         public async Task OfferRematch_NotifiesOnlyOpponent()
@@ -338,7 +344,7 @@ namespace Chess.Tests
 
             AssertOnlyMessageWithoutPayload(White, nameof(IChessClient.RematchOffered));
 
-            // Предложивший не должен получать собственное предложение
+            // The offerer must not receive their own offer
             Assert.Empty(_env.ReceivedBy(Black));
         }
 
@@ -353,7 +359,7 @@ namespace Chess.Tests
 
             Assert.True(await _env.HubFor(White).AcceptRematch(roomId));
 
-            // Реванш — одно действие сервера и одно сообщение, то же, что при первом старте
+            // A rematch is one server action and one message, the same as the first start
             foreach (string player in new[] { White, Black })
             {
                 GameStartInfo start = OnlyMessage<GameStartInfo>(
@@ -366,7 +372,7 @@ namespace Chess.Tests
 
             _env.ForgetDeliveries();
 
-            // Ходы новой партии несут её номер, а полуходы считаются заново
+            // Moves of the new game carry its number, and half-moves restart
             Assert.True(await _env.HubFor(White).MakeMove(roomId, D2, D4));
 
             AppliedMove move = OnlyMessage<AppliedMove>(Black, nameof(IChessClient.MoveApplied));
@@ -374,7 +380,9 @@ namespace Chess.Tests
             Assert.Equal(1, move.Ply);
         }
 
-        // ---------- снимок и отключение ----------
+#endregion
+
+        #region Snapshot and disconnect
 
         [Fact]
         public async Task GetGameSnapshot_ReturnsGameNumberAndMoves_OnlyToPlayers()
@@ -418,14 +426,14 @@ namespace Chess.Tests
 
             await _env.HubFor(Black).OnDisconnectedAsync(null);
 
-            // Хост видит «гость отключился», а не «ждём соперника»
+            // The host sees "guest disconnected", not "waiting for an opponent"
             ChessRoomInfo info = OnlyMessage<ChessRoomInfo>(
                 White, nameof(IChessClient.RoomUpdated));
 
             Assert.True(info.HasBlack);
             Assert.False(info.BlackOnline);
 
-            // Пока место за гостем, третий игрок не входит
+            // While the seat is held for the guest, a third player cannot join
             Assert.Null(await _env.HubFor(Outsider).JoinRoom(roomId));
         }
 
@@ -450,11 +458,13 @@ namespace Chess.Tests
             Assert.True(info.HasBlack);
             Assert.True(info.BlackOnline);
 
-            // Новый гость — полноценный участник: хост может начать партию
+            // The new guest is a full participant: the host can start the game
             Assert.True(await _env.HubFor(White).StartGame(roomId));
         }
 
-        // ---------- отказы и встречный реванш (A3) ----------
+#endregion
+
+        #region Declines and counter-rematch
 
         [Fact]
         public async Task DeclineDraw_NotifiesOnlyOfferer()
@@ -492,12 +502,12 @@ namespace Chess.Tests
             Assert.True(await _env.HubFor(White).MakeMove(roomId, E2, E4));
             Assert.True(await _env.HubFor(White).OfferDraw(roomId));
 
-            // Ход соперника снимает предложение…
+            // The opponent's move withdraws the offer...
             Assert.True(await _env.HubFor(Black).MakeMove(roomId, E7, E5));
             Assert.False(await _env.HubFor(Black).ApplyDraw(roomId));
             _env.ForgetDeliveries();
 
-            // …и ничью можно предложить снова
+            // ...and a draw can be offered again
             Assert.True(await _env.HubFor(White).OfferDraw(roomId));
             AssertOnlyMessageWithoutPayload(Black, nameof(IChessClient.DrawOffered));
         }
@@ -541,7 +551,7 @@ namespace Chess.Tests
             Assert.True(await _env.HubFor(Black).OfferRematch(roomId));
             _env.ForgetDeliveries();
 
-            // Оба нажали «Реванш»: второе нажатие — согласие
+            // Both pressed "Rematch": the second press is acceptance
             Assert.True(await _env.HubFor(White).OfferRematch(roomId));
 
             foreach (string player in new[] { White, Black })
@@ -566,7 +576,7 @@ namespace Chess.Tests
 
             Assert.Empty(_env.AllDeliveries);
 
-            // Партия идёт дальше: ход чёрных принимается
+            // The game goes on: Black's move is accepted
             Assert.True(await _env.HubFor(Black).MakeMove(roomId, E7, E5));
         }
 
@@ -581,7 +591,9 @@ namespace Chess.Tests
             Assert.Empty(_env.AllDeliveries);
         }
 
-        // ---------- новая партия ----------
+#endregion
+
+        #region New game
 
         [Fact]
         public async Task AcceptNewGame_SendsLobbyStateThenNewGameAccepted_ToBoth()
@@ -597,8 +609,8 @@ namespace Chess.Tests
 
             Assert.True(await _env.HubFor(White).AcceptNewGame(roomId));
 
-            // Порядок важен: клиент открывает настройки по NewGameAccepted,
-            // и к этому моменту он уже должен знать, что время сброшено
+            // Order matters: the client opens the settings on NewGameAccepted,
+            // and by then it must already know the time was reset
             foreach (string player in new[] { White, Black })
             {
                 IReadOnlyList<Delivery> received = _env.ReceivedBy(player);
@@ -626,5 +638,7 @@ namespace Chess.Tests
             AssertOnlyMessageWithoutPayload(Black, nameof(IChessClient.NewGameDeclined));
             Assert.Empty(_env.ReceivedBy(White));
         }
+
+        #endregion
     }
 }

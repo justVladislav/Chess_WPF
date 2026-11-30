@@ -5,10 +5,10 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests
 {
-    // Шаг 3, клиент: ChessBoardViewModel.ApplyServerMoveAsync применяет ход
-    // сервера только если совпали номер партии и номер полухода.
-    // Сервер здесь не нужен: соединение создано, но не подключено, поэтому
-    // запрос снимка (ResyncAsync) ничего не делает и видно только само правило.
+    // ChessBoardViewModel.ApplyServerMoveAsync applies a server move
+    // only if the game number and the half-move number match.
+    // No server is needed: the connection is created but not connected, so
+    // the snapshot request (ResyncAsync) does nothing and only the rule itself is visible.
     public class ChessBoardViewModelServerMoveTests : IDisposable
     {
         private static readonly Position E2 = new(6, 4);
@@ -22,11 +22,11 @@ namespace Chess.Tests
 
         public void Dispose() => _ui.Dispose();
 
-        // Доска создаётся в потоке UI, как в приложении.
+        // The board is created on the UI thread, as in the app.
         private Task WithBoardAsync(Func<ChessBoardViewModel, Task> test) =>
             _ui.RunAsync(async () =>
             {
-                // По этому адресу никто не слушает — сервис к нему и не подключается.
+                // Nobody listens on this address, and the service never connects to it.
                 await using var connection =
                     new ChessConnectionService("http://127.0.0.1:9/chess");
 
@@ -41,7 +41,7 @@ namespace Chess.Tests
             long whiteMilliseconds = 180_000,
             long blackMilliseconds = 180_000)
         {
-            // После нечётного полухода ходят чёрные, после чётного — белые
+            // After an odd half-move Black is to move, after an even one White
             PieceColor activePlayer = ply % 2 == 1
                 ? PieceColor.Black
                 : PieceColor.White;
@@ -50,7 +50,7 @@ namespace Chess.Tests
                 whiteMilliseconds,
                 blackMilliseconds,
                 activePlayer,
-                IsRunning: false,            // остановленные часы не тикают — значения можно сравнивать точно
+                IsRunning: false,            // stopped clocks do not tick, so values compare exactly
                 DateTimeOffset.UtcNow);
 
             return new AppliedMove(game, ply, from, to, clock, Result: null);
@@ -73,16 +73,16 @@ namespace Chess.Tests
                 await board.ApplyServerMoveAsync(
                     Move(game: 1, ply: 1, E2, E4, whiteMilliseconds: 170_000));
 
-                // Фигура переставлена на клетках, которые видит UI
+                // The piece moved on the squares the UI shows
                 Assert.Null(PieceAt(board, E2));
                 Assert.Equal(PieceType.Pawn, PieceAt(board, E4)?.Type);
                 Assert.Equal(PieceColor.White, PieceAt(board, E4)?.Color);
 
-                // Ход попал в историю
+                // The move is in the history
                 Assert.Single(board.HistoryPanel.WhiteMoves);
                 Assert.Empty(board.HistoryPanel.BlackMoves);
 
-                // Часы взяты из того же сообщения, второго сообщения ClockUpdated нет
+                // The clock comes from the same message, there is no second ClockUpdated
                 Assert.NotNull(board.HistoryPanel.Clock);
                 Assert.Equal(TimeSpan.FromSeconds(170), board.HistoryPanel.Clock.WhiteTime);
                 Assert.Equal(TimeSpan.FromSeconds(180), board.HistoryPanel.Clock.BlackTime);
@@ -106,8 +106,8 @@ namespace Chess.Tests
             });
 
         [Theory]
-        [InlineData(1)]   // опоздавшее сообщение прошлой партии
-        [InlineData(3)]   // партия, о старте которой доска ещё не знает
+        [InlineData(1)]   // late message from a previous game
+        [InlineData(3)]   // a game the board does not know has started
         public Task MoveOfAnotherGame_IsNotApplied(int messageGameNumber) =>
             WithBoardAsync(async board =>
             {
@@ -123,14 +123,14 @@ namespace Chess.Tests
 
         [Theory]
         [InlineData(0)]
-        [InlineData(2)]   // один ход пропущен
+        [InlineData(2)]   // one move missed
         [InlineData(5)]
         public Task MoveWithUnexpectedPly_IsNotAppliedBlindly(int ply) =>
             WithBoardAsync(async board =>
             {
                 board.Start(3, 0, currentGameNumber: 1, GameSessionMode.Online);
 
-                // Сам ход e2-e4 на начальной позиции допустим — мешает только номер.
+                // The move e2-e4 itself is legal in the starting position; only the number is wrong.
                 await board.ApplyServerMoveAsync(Move(game: 1, ply, E2, E4));
 
                 Assert.Equal(0, ShownMoves(board));
@@ -164,7 +164,7 @@ namespace Chess.Tests
                 Assert.Equal(0, ShownMoves(board));
                 Assert.NotNull(PieceAt(board, E2));
 
-                board.FinishGame();   // остановить локальные часы
+                board.FinishGame();   // stop the local clocks
             });
 
         [Fact]
@@ -175,29 +175,29 @@ namespace Chess.Tests
                 await board.ApplyServerMoveAsync(Move(game: 1, ply: 1, E2, E4));
                 Assert.Equal(1, ShownMoves(board));
 
-                // Реванш: тот же GameStarted, но со следующим номером партии
+                // Rematch: the same GameStarted, but with the next game number
                 board.Start(3, 0, currentGameNumber: 2, GameSessionMode.Online);
 
                 Assert.Equal(0, ShownMoves(board));
                 Assert.NotNull(PieceAt(board, E2));
                 Assert.Null(PieceAt(board, E4));
 
-                // Опоздавший ход прошлой партии новую доску не трогает...
+                // A late move of the previous game does not touch the new board...
                 await board.ApplyServerMoveAsync(Move(game: 1, ply: 2, E7, E5));
                 Assert.Equal(0, ShownMoves(board));
 
-                // ...а первый ход новой партии применяется с полухода 1
+                // ...and the first move of the new game is applied from half-move 1
                 await board.ApplyServerMoveAsync(Move(game: 2, ply: 1, D2, D4));
                 Assert.Equal(1, ShownMoves(board));
                 Assert.Equal(PieceColor.White, PieceAt(board, D4)?.Color);
             });
 
-        // C2: снимок воспроизводится через TryMove — рокировка переносит и ладью
+        // A snapshot replays through TryMove, so castling moves the rook too
         [Fact]
         public Task RestoreSnapshot_ReplaysCastling_WithRook() =>
             WithBoardAsync(board =>
             {
-                // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O — так ходы пришли бы с сервера
+                // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O, as the moves would come from the server
                 var server = new ChessGame();
                 foreach (var (from, to) in new[]
                 {
@@ -217,7 +217,7 @@ namespace Chess.Tests
 
                 Assert.Equal(PieceType.King, PieceAt(board, new Position(7, 6))?.Type);   // g1
                 Assert.Equal(PieceType.Rook, PieceAt(board, new Position(7, 5))?.Type);   // f1
-                Assert.Null(PieceAt(board, new Position(7, 7)));                          // h1 пуст
+                Assert.Null(PieceAt(board, new Position(7, 7)));                          // h1 is empty
                 Assert.Equal(7, ShownMoves(board));
 
                 return Task.CompletedTask;

@@ -4,15 +4,15 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests.Support
 {
-    // Игрок без окон: ViewModel, подставные диалоги и настоящее соединение
+    // A player without windows: ViewModel, fake dialogs and a real connection
     public sealed record OnlinePlayer(
         MainWindowViewModel Vm,
         FakeDialogService Dialogs,
         ChessConnectionService Connection);
 
-    // Общая подготовка сквозных тестов MainWindowViewModel: настоящий сервер,
-    // поток UI и онлайн-партия 3+0, начатая так же, как в окне настроек.
-    // Наследник ставит [Collection(OnlineCollection.Name)].
+    // Shared setup of end-to-end MainWindowViewModel tests: a real server,
+    // a UI thread and a 3+0 online game started the same way as in the settings window.
+    // A derived class adds [Collection(OnlineCollection.Name)].
     public abstract class OnlineGameTestBase : IDisposable
     {
         protected ChessServerFixture Server { get; }
@@ -49,7 +49,7 @@ namespace Chess.Tests.Support
             return new OnlinePlayer(new MainWindowViewModel(connection, dialogs), dialogs, connection);
         }
 
-        // Онлайн-партия 3+0 идёт у обоих игроков
+        // A 3+0 online game is running for both players
         protected async Task<(OnlinePlayer White, OnlinePlayer Black)> StartGameAsync()
         {
             OnlinePlayer white = NewPlayer();
@@ -62,18 +62,18 @@ namespace Chess.Tests.Support
             black.Vm.Setup.RoomIdInput = white.Vm.Setup.RoomId!;
             await black.Vm.Setup.JoinRoomCommand.ExecuteAsync(null);
 
-            await Ui.WaitUntilAsync(() => white.Vm.Setup.HasBlack, "хост увидел гостя");
+            await Ui.WaitUntilAsync(() => white.Vm.Setup.HasBlack, "the host saw the guest");
 
             Assert.True(await white.Vm.Setup.ConfigureTimeAsync(
                 new GameSettings(GameMode.Blitz, new TimeControl(3, 0))));
 
-            await Ui.WaitUntilAsync(() => white.Vm.Setup.CanStartGame, "время выбрано");
+            await Ui.WaitUntilAsync(() => white.Vm.Setup.CanStartGame, "time chosen");
             await white.Vm.Setup.StartGameCommand.ExecuteAsync(null);
 
             await Ui.WaitUntilAsync(
                 () => white.Vm.ActualSessionState == GameSessionState.Playing &&
                       black.Vm.ActualSessionState == GameSessionState.Playing,
-                "партия началась у обоих");
+                "the game started for both");
 
             return (white, black);
         }

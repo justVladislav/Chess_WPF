@@ -4,10 +4,10 @@ using Chess.Tests.Support;
 
 namespace Chess.Tests
 {
-    // A4 из remain_to_do, уровень комнаты: когда комнату можно удалить.
-    // Пустое лобби живёт LobbyGrace, комната с начатой партией — GameGrace,
-    // отсчёт идёт с момента, когда комнату покинул последний игрок.
-    // Время идёт по ManualTimeProvider, ждать не нужно.
+    // Room level: when a room can be deleted.
+    // An empty lobby lives LobbyGrace, a room with a started game GameGrace,
+    // counted from the moment the last player left the room.
+    // Time runs on ManualTimeProvider, no waiting.
     public class ChessRoomLifetimeTests
     {
         private const string White = "client-white";
@@ -19,7 +19,7 @@ namespace Chess.Tests
 
         private readonly ManualTimeProvider _time = new();
 
-        // Отключение так же, как его делает ChessHub.OnDisconnectedAsync
+        // Disconnect the same way ChessHub.OnDisconnectedAsync does
         private static void Leave(ChessRoom room, string connectionId)
         {
             Assert.True(room.MarkDisconnected(connectionId));
@@ -37,7 +37,7 @@ namespace Chess.Tests
             return room;
         }
 
-        // ---------- лобби ----------
+        #region Lobby
 
         [Fact]
         public void NewRoom_NobodyJoined_IsKeptDuringLobbyGrace()
@@ -52,8 +52,8 @@ namespace Chess.Tests
         [Fact]
         public void NewRoom_NobodyJoined_IsReleasedAfterLobbyGrace()
         {
-            // CreateRoom без JoinRoom: такую комнату тоже надо убрать,
-            // иначе вызовы CreateRoom в цикле заполнят память сервера
+            // CreateRoom without JoinRoom: such a room must be removed too,
+            // otherwise CreateRoom calls in a loop would fill the server memory
             var room = new ChessRoom(_time);
 
             _time.Advance(ChessRoom.LobbyGrace);
@@ -77,7 +77,7 @@ namespace Chess.Tests
         {
             var room = CreateRoom(out _, out _);
 
-            // Игроки посидели в лобби дольше LobbyGrace: время создания комнаты не в счёт
+            // The players sat in the lobby longer than LobbyGrace: the room creation time does not count
             _time.Advance(TimeSpan.FromSeconds(80));
             Leave(room, White);
             _time.Advance(TimeSpan.FromSeconds(20));
@@ -115,7 +115,9 @@ namespace Chess.Tests
             Assert.False(room.TryReleaseAbandonedRoom());
         }
 
-        // ---------- комната с начатой партией ----------
+#endregion
+
+        #region Room with a started game
 
         [Theory]
         [InlineData(GamePhase.Playing)]
@@ -131,7 +133,7 @@ namespace Chess.Tests
             Leave(room, White);
             Leave(room, Black);
 
-            // Времени лобби мало: у игроков есть токены, они могут вернуться к партии
+            // Lobby time is too short: the players have tokens and can return to the game
             _time.Advance(ChessRoom.LobbyGrace);
             Assert.False(room.TryReleaseAbandonedRoom());
 
@@ -172,13 +174,15 @@ namespace Chess.Tests
             Assert.False(room.TryReleaseAbandonedRoom());
         }
 
-        // ---------- закрытая комната ----------
+#endregion
+
+        #region Closed room
 
         [Fact]
         public void ReleasedRoom_RejectsNewPlayersAndRejoinTokens()
         {
-            // Гонка: ClockWatcher уже решил удалить комнату, а хаб успел её найти.
-            // Войти в закрытую комнату нельзя ни новому игроку, ни по токену.
+            // Race: ClockWatcher already decided to delete the room, but the hub found it.
+            // Nobody can enter a closed room, neither a new player nor with a token.
             var room = CreateRoom(out string whiteToken, out string blackToken);
             Leave(room, White);
             Leave(room, Black);
@@ -200,5 +204,7 @@ namespace Chess.Tests
 
             Assert.Null(room.TryJoin(White, null, out _));
         }
+
+        #endregion
     }
 }

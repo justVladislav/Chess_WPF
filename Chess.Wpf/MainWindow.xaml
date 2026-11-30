@@ -18,17 +18,14 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <!-- 75% ширины -->
             <ColumnDefinition Width="3*"/>
 
-            <!-- 25% ширины -->
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- Доска -->
         <views:ChessBoard Grid.Column="0"
                           DataContext="{Binding Board}">
-            <!-- Без связи доска приглушена; клики отсекает сама ViewModel -->
+            <!-- Offline: the board is dimmed; the ViewModel itself ignores clicks -->
             <views:ChessBoard.Style>
                 <Style TargetType="views:ChessBoard">
                     <Style.Triggers>

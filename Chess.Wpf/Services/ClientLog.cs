@@ -3,9 +3,9 @@ using System.IO;
 
 namespace Chess.Wpf.Services
 {
-    // Журнал ошибок клиента: %LOCALAPPDATA%\ChessWpf\Logs\client.log.
-    // Сам журнал никогда не бросает исключений — сбой записи не должен
-    // превращаться во вторую ошибку поверх первой.
+    // Client error log: %LOCALAPPDATA%\ChessWpf\Logs\client.log.
+    // The log itself never throws: a write failure must not
+    // become a second error on top of the first one.
     public static class ClientLog
     {
         private static readonly object Sync = new();
@@ -37,7 +37,7 @@ namespace Chess.Wpf.Services
             }
             catch
             {
-                // Диск недоступен — остаётся только Debug
+                // Disk unavailable: only Debug output remains
             }
         }
     }

@@ -3,8 +3,8 @@ using Chess.Server;
 
 namespace Chess.Tests
 {
-    // «Новая партия» онлайн: после партии комната по согласию обоих
-    // возвращается в лобби, и хост заново выбирает время.
+    // "New game" online: after a game the room returns to the lobby
+    // when both agree, and the host picks the time again.
     public class ChessRoomNewGameTests
     {
         private const string White = "client-white";
@@ -51,13 +51,13 @@ namespace Chess.Tests
             var room = CreateFinishedRoom();
             Assert.NotNull(room.TryOfferNewGame(White));
 
-            // Сам себе не отвечает, посторонний — тоже
+            // Cannot answer oneself, and neither can an outsider
             Assert.False(room.TryAcceptNewGame(White));
             Assert.Null(room.TryDeclineNewGame(White));
             Assert.False(room.TryAcceptNewGame(Third));
             Assert.Null(room.TryDeclineNewGame(Third));
 
-            // Повторное предложение, пока висит первое, не принимается
+            // A second offer is not accepted while the first one is pending
             Assert.Null(room.TryOfferNewGame(White));
             Assert.Null(room.TryOfferNewGame(Black));
         }
@@ -77,15 +77,15 @@ namespace Chess.Tests
         [Fact]
         public void OfferLeftOverFromPreviousGame_DoesNotBlockNextOffer()
         {
-            // Белые предложили новую партию, но сыграли реванш:
-            // старое предложение не должно пережить старт партии
+            // White offered a new game but a rematch was played:
+            // the old offer must not survive the game start
             var room = CreateFinishedRoom();
             Assert.NotNull(room.TryOfferNewGame(White));
             Assert.NotNull(room.TryOfferRematch(White, RoomId, out _));
             Assert.Null(room.TryOfferRematch(Black, RoomId, out GameStartInfo? start));
             Assert.NotNull(start);
 
-            // Принять предложение из прошлой партии нельзя
+            // An offer from the previous game cannot be accepted
             Assert.NotNull(room.TryResign(Black));
             Assert.False(room.TryAcceptNewGame(Black));
 

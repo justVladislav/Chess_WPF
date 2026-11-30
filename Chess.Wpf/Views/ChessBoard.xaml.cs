@@ -9,7 +9,7 @@ using System.Windows.Input;
 namespace Chess.Wpf.Views
 {
     /// <summary>
-    /// Логика взаимодействия для ChessBoard.xaml
+    /// Interaction logic for ChessBoard.xaml
     /// </summary>
     public partial class ChessBoard : UserControl
     {
@@ -82,14 +82,12 @@ namespace Chess.Wpf.Views
                 dy < SystemParameters.MinimumVerticalDragDistance)
                 return;
 
-            // Получаем Image из содержимого кнопки.
             var image = (button.Content as Grid)?
                 .Children.OfType<Image>().FirstOrDefault();
 
             if (image?.Source is null)
                 return;
 
-            // Находим слой Adorner над доской.
             var layer = AdornerLayer.GetAdornerLayer(BoardRoot);
 
             if (layer is null)
@@ -98,7 +96,7 @@ namespace Chess.Wpf.Views
             var source = _dragSource;
             _dragSource = null;
 
-            // Размер копии фигуры.
+            // Size of the dragged copy.
             double size = Math.Min(
                 button.ActualWidth,
                 button.ActualHeight) * 0.85;
@@ -110,15 +108,15 @@ namespace Chess.Wpf.Views
 
             _dragAdorner = adorner;
 
-            // Добавляем копию поверх доски.
+            // Show the copy on top of the board.
             layer.Add(adorner);
             adorner.UpdatePosition(current);
 
-            // Скрываем оригинал на время переноса.
+            // Hide the original while dragging.
             double previousOpacity = image.Opacity;
             image.Opacity = 0;
 
-            // Button больше не должен удерживать мышь.
+            // The button must no longer hold the mouse capture.
             Mouse.Capture(null);
 
             var data = new DataObject(
@@ -134,7 +132,7 @@ namespace Chess.Wpf.Views
             }
             finally
             {
-                // Восстанавливаем UI даже при отмене.
+                // Restore the UI even if the drag was cancelled.
                 image.Opacity = previousOpacity;
 
                 layer.Remove(adorner);
@@ -145,7 +143,7 @@ namespace Chess.Wpf.Views
             e.Handled = true;
         }
 
-        // 3. DragOver — показываем допустимый Drop
+        // DragOver: show whether the drop is allowed
         private void Cell_DragOver(
             object sender,
             DragEventArgs e)

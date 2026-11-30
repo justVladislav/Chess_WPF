@@ -7,11 +7,11 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Chess.Wpf.ViewModels;
 
-// Строка чата в том виде, в каком её показывает панель
+// A chat line as the panel shows it
 public sealed record ChatLine(string Time, string Author, string Text, bool IsMine);
 
-// Чат онлайн-комнаты. История живёт только в этом окне: сервер её не хранит,
-// после перезапуска клиента или входа в другую комнату она пустая.
+// Online room chat. The history lives only in this window: the server does not store it,
+// so it is empty after a client restart or after entering another room.
 public partial class ChatViewModel : ObservableObject
 {
     private readonly ChessConnectionService _connection;
@@ -21,7 +21,7 @@ public partial class ChatViewModel : ObservableObject
 
     public int MaxLength => ChatMessage.MaxLength;
 
-    // Чат есть только у игрока, который сидит в онлайн-комнате
+    // Only a player seated in an online room has a chat
     public bool IsAvailable => _setup.IsOnline && _setup.RoomId is not null;
 
     [ObservableProperty]
@@ -44,7 +44,7 @@ public partial class ChatViewModel : ObservableObject
     private void OnSetupChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(GameSetupViewModel.RoomId))
-            Messages.Clear();               // сообщения принадлежат комнате
+            Messages.Clear();               // messages belong to the room
 
         if (e.PropertyName is nameof(GameSetupViewModel.RoomId)
                            or nameof(GameSetupViewModel.SelectedMode))
@@ -54,7 +54,7 @@ public partial class ChatViewModel : ObservableObject
         }
     }
 
-    // Своё сообщение тоже приходит от сервера: отдельно его не добавляем
+    // Our own message also comes from the server: do not add it separately
     private void OnChatReceived(ChatMessage message)
     {
         if (!IsAvailable)
@@ -91,7 +91,7 @@ public partial class ChatViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            // Без связи сообщение остаётся в поле ввода: его можно отправить ещё раз
+            // Without a connection the text stays in the input box so it can be sent again
             _setup.StatusText = $"Chat message was not sent: {ex.Message}";
         }
         finally

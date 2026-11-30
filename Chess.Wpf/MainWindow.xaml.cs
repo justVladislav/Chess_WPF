@@ -34,24 +34,24 @@ namespace Chess.Wpf
                 vm.ShowSettings();
         }
 
-        // Сколько ждать отключения от сервера, прежде чем всё равно закрыться
+        // How long to wait for the disconnect before closing anyway
         private static readonly TimeSpan DisconnectTimeout = TimeSpan.FromSeconds(2);
 
         private bool _disconnected;
 
-        // Окно не закрывается, пока не уйдёт отключение (D6): иначе процесс
-        // мог завершиться раньше, и сервер узнал бы об уходе только по таймауту.
-        // Первый Closing отменяем, отключаемся и закрываем окно ещё раз.
+        // The window does not close until the disconnect is sent: otherwise the process
+        // could exit first, and the server would notice only by timeout.
+        // Cancel the first Closing, disconnect, then close the window again.
         private async void Window_Closing(
             object sender, CancelEventArgs e)
         {
             if (_disconnected)
-                return;                         // второй заход — закрываемся по-настоящему
+                return;                         // second pass: close for real
 
             e.Cancel = true;
 
             if (_isClosing)
-                return;                         // отключение уже идёт
+                return;                         // disconnect already in progress
 
             _isClosing = true;
 
@@ -66,8 +66,8 @@ namespace Chess.Wpf
 
             _disconnected = true;
 
-            // Без соединения DisconnectAsync уже завершён, и мы всё ещё внутри
-            // Closing, где Close() запрещён. Закрываем после выхода из обработчика.
+            // Without a connection DisconnectAsync has already completed and we are still
+            // inside Closing, where Close() is not allowed. Close after the handler returns.
             _ = Dispatcher.InvokeAsync(Close);
         }
 

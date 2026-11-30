@@ -29,13 +29,13 @@ namespace Chess.Tests
 
             // Act & Assert
 
-            // Посторонний не может выполнить ход
+            // An outsider cannot move
             Assert.Null(room.TryMakeMove(outsiderId, e2, e4));
 
-            // Чёрные не могут ходить первыми
+            // Black cannot move first
             Assert.Null(room.TryMakeMove(blackId, e7, e5));
 
-            // Белые выполняют допустимый ход
+            // White makes a legal move
             AppliedMove? whiteMove = room.TryMakeMove(whiteId, e2, e4);
             Assert.NotNull(whiteMove);
             Assert.Equal(1, whiteMove.GameNumber);
@@ -43,20 +43,20 @@ namespace Chess.Tests
             Assert.Equal(e2, whiteMove.From);
             Assert.Equal(e4, whiteMove.To);
             Assert.Null(whiteMove.Result);
-            // После хода белых часы идут у чёрных
+            // After White's move Black's clock runs
             Assert.Equal(PieceColor.Black, whiteMove.Clock.ActivePlayer);
 
-            // Белые не могут ходить дважды подряд
+            // White cannot move twice in a row
             Assert.Null(room.TryMakeMove(whiteId,
                 new Position(6, 3), new Position(4, 3)));
 
-            // Теперь ход чёрных
+            // Now it is Black's move
             AppliedMove? blackMove = room.TryMakeMove(blackId, e7, e5);
             Assert.NotNull(blackMove);
             Assert.Equal(2, blackMove.Ply);
             Assert.Equal(PieceColor.White, blackMove.Clock.ActivePlayer);
 
-            // Проверяем состояние партии
+            // Check the game state
             Assert.Equal(2, room.Game.Board.MoveHistory.Count);
         }
 
@@ -78,10 +78,10 @@ namespace Chess.Tests
             Assert.Equal(2, start.GameNumber);
             Assert.True(start.Room.IsStarted);
             Assert.Empty(room.Game.Board.MoveHistory);
-            // Ход принимается сразу, без отдельной команды StartRematch.
+            // A move is accepted right away, without a separate StartRematch command.
             AppliedMove? move = room.TryMakeMove("w", new Position(6, 3), new Position(4, 3));
             Assert.NotNull(move);
-            // Нумерация полуходов в новой партии начинается заново
+            // Half-move numbering restarts in the new game
             Assert.Equal(2, move.GameNumber);
             Assert.Equal(1, move.Ply);
         }
@@ -101,7 +101,7 @@ namespace Chess.Tests
             Assert.NotNull(draw);
             Assert.Equal(new GameResult(null, GameEndReason.DrawAgreement), draw);
 
-            // В завершённой партии ходить нельзя — даже тому, чья очередь
+            // No moves in a finished game, not even for the side to move
             Assert.Null(room.TryMakeMove("b", new Position(1, 4), new Position(3, 4)));
             Assert.Null(room.TryMakeMove("w", new Position(6, 3), new Position(4, 3)));
         }

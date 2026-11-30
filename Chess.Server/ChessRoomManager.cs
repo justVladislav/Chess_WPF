@@ -9,10 +9,10 @@ public sealed class ChessRoomManager
     
     private readonly ConcurrentDictionary<string, ChessRoom> _rooms = new();
 
-    // ConnectionId → RoomId. На каждую комнату — две записи, по одной на игрока
+    // ConnectionId → RoomId. Two entries per room, one per player
     private readonly ConcurrentDictionary<string, string> _roomOfConnection = new();
 
-    // Часы для всех комнат. В тестах — ManualTimeProvider, на сервере — системные
+    // Clock for all rooms: ManualTimeProvider in tests, the system clock on the server
     private readonly TimeProvider _time;
 
     public ChessRoomManager(TimeProvider? time = null)
@@ -54,10 +54,10 @@ public sealed class ChessRoomManager
         return room.MarkDisconnected(connectionId) ? (roomId, room) : null;
     }
 
-    // Вызывать из хаба после успешного TryJoin
+    // Call from the hub after a successful TryJoin
     public void Bind(string connectionId, string roomId, string? previousConnectionId)
     {
-        // Переподключение: старое соединение комнате больше не принадлежит
+        // Reconnect: the old connection no longer belongs to the room
         if (previousConnectionId is not null)
             _roomOfConnection.TryRemove(previousConnectionId, out _);
 

@@ -1,7 +1,7 @@
 ﻿
 namespace Chess.Core.Models
 {
-    // Готовые варианты времени для окна настроек
+    // Time control presets shown in the settings window
     public record TimeOption(
         string Title,
         GameSettings Settings

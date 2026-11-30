@@ -3,8 +3,8 @@ using Chess.Server;
 
 namespace Chess.Tests
 {
-    // A3 из remain_to_do: предложения ничьей и реванша (кто получает
-    // отказ, встречный реванш, когда предложение снимается).
+    // Draw and rematch offers: who gets a decline,
+    // counter-rematch, when an offer is withdrawn.
     public class ChessRoomOffersTests
     {
         private const string White = "client-white";
@@ -50,7 +50,7 @@ namespace Chess.Tests
         private static GameSnapshot Snapshot(ChessRoom room) =>
             Assert.IsType<GameSnapshot>(room.TryGetSnapshot(White, RoomId));
 
-        // ---------- реванш ----------
+        #region Rematch
 
         [Fact]
         public void TryOfferRematch_DuringGame_IsRejected_AndGameContinues()
@@ -61,8 +61,8 @@ namespace Chess.Tests
             Assert.Null(room.TryOfferRematch(Black, RoomId, out GameStartInfo? start));
             Assert.Null(start);
 
-            // Партия не перезапустилась: та же партия, тот же ход на доске,
-            // и чёрные продолжают с второго полухода.
+            // The game did not restart: same game, same move on the board,
+            // and Black continues from the second half-move.
             GameSnapshot snapshot = Snapshot(room);
             Assert.Equal(GamePhase.Playing, snapshot.Phase);
             Assert.Equal(1, snapshot.GameNumber);
@@ -75,7 +75,7 @@ namespace Chess.Tests
 
         [Theory]
         [InlineData(true)]
-        [InlineData(false)]   // время не настроено: раньше здесь падал StartLocked
+        [InlineData(false)]   // time not configured: StartLocked used to crash here
         public void TryOfferRematch_InLobby_IsRejected_AndDoesNotStartGame(bool configureTime)
         {
             var room = CreateLobby(configureTime);
@@ -94,7 +94,7 @@ namespace Chess.Tests
             room.TryOfferRematch(Black, RoomId, out _);
             room.TryOfferRematch(White, RoomId, out _);
 
-            // Запустить первую партию может только хост через StartGame
+            // Only the host can start the first game, through StartGame
             Assert.Equal(GamePhase.Lobby, Snapshot(room).Phase);
             GameStartInfo? first = room.TryStartGame(White, RoomId);
             Assert.NotNull(first);
@@ -130,7 +130,7 @@ namespace Chess.Tests
             Assert.Equal(White, room.TryOfferRematch(Black, RoomId, out GameStartInfo? first));
             Assert.Null(first);
 
-            // Белые тоже нажали «Реванш» — это согласие, а не второе предложение
+            // White pressed "Rematch" too: that is acceptance, not a second offer
             Assert.Null(room.TryOfferRematch(White, RoomId, out GameStartInfo? start));
 
             Assert.NotNull(start);
@@ -139,7 +139,7 @@ namespace Chess.Tests
             Assert.True(start.Clock.IsRunning);
             Assert.Empty(room.Game.Board.MoveHistory);
 
-            // После старта предложение не висит: принять его ещё раз нельзя
+            // After the start the offer is gone: it cannot be accepted again
             Assert.Null(room.TryAcceptRematch(White, RoomId));
         }
 
@@ -149,10 +149,10 @@ namespace Chess.Tests
             var room = CreateFinishedRoom();
             Assert.Equal(White, room.TryOfferRematch(Black, RoomId, out _));
 
-            // Отказ уходит тому, кто предлагал
+            // The decline goes to the offerer
             Assert.Equal(Black, room.TryDeclineRematch(White));
 
-            // Предложение снято: принять нечего, предложить можно снова
+            // The offer is withdrawn: nothing to accept, a new offer is possible
             Assert.Null(room.TryAcceptRematch(White, RoomId));
             Assert.Equal(White, room.TryOfferRematch(Black, RoomId, out _));
         }
@@ -168,11 +168,13 @@ namespace Chess.Tests
             Assert.Null(room.TryDeclineRematch(Black));
             Assert.Null(room.TryDeclineRematch(Third));
 
-            // Предложение осталось в силе
+            // The offer still stands
             Assert.NotNull(room.TryAcceptRematch(White, RoomId));
         }
 
-        // ---------- ничья ----------
+#endregion
+
+        #region Draw
 
         [Fact]
         public void TryDeclineDraw_ReturnsOfferer_AndAllowsNewOffer()
@@ -207,7 +209,7 @@ namespace Chess.Tests
             Assert.NotNull(room.TryMakeMove(White, E2, E4));
             Assert.Equal(Black, room.TryOfferDraw(White));
 
-            // Чёрные ответили ходом — это отказ
+            // Black answered with a move: that is a decline
             Assert.NotNull(room.TryMakeMove(Black, E7, E5));
 
             Assert.Null(room.TryAcceptDraw(Black));
@@ -219,7 +221,7 @@ namespace Chess.Tests
         {
             var room = CreatePlayingRoom();
 
-            // Белые предлагают ничью и делают свой ход
+            // White offers a draw and makes their move
             Assert.Equal(Black, room.TryOfferDraw(White));
             Assert.NotNull(room.TryMakeMove(White, E2, E4));
 
@@ -233,7 +235,7 @@ namespace Chess.Tests
             var room = CreatePlayingRoom();
             Assert.Equal(Black, room.TryOfferDraw(White));
 
-            // Не очередь чёрных, чужая фигура, посторонний, пустая клетка
+            // Not Black's turn, someone else's piece, an outsider, an empty square
             Assert.Null(room.TryMakeMove(Black, E7, E5));
             Assert.Null(room.TryMakeMove(Black, D2, D4));
             Assert.Null(room.TryMakeMove(Third, E2, E4));
@@ -241,5 +243,7 @@ namespace Chess.Tests
 
             Assert.NotNull(room.TryAcceptDraw(Black));
         }
+
+        #endregion
     }
 }

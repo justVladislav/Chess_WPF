@@ -2,13 +2,13 @@ using Chess.Core.Models;
 
 namespace Chess.Tests
 {
-    // C1: ничьи по правилам. B2: флаг при недостаточном материале соперника.
+    // Draws by rule, and a fallen flag against insufficient material.
     public class DrawRulesTests
     {
         private const PieceColor W = PieceColor.White;
         private const PieceColor B = PieceColor.Black;
 
-        // Пустая доска с заданными фигурами, ходят белые, рокировок нет
+        // An empty board with the given pieces, White to move, no castling
         private static ChessGame Setup(params (int Row, int Column, PieceType Type, PieceColor Color)[] pieces)
         {
             var game = new ChessGame();
@@ -33,9 +33,9 @@ namespace Chess.Tests
 
         private static void Play(ChessGame game, int fromRow, int fromColumn, int toRow, int toColumn) =>
             Assert.True(game.TryMove(new Position(fromRow, fromColumn), new Position(toRow, toColumn)),
-                $"ход ({fromRow},{fromColumn}) → ({toRow},{toColumn}) не принят");
+                $"move ({fromRow},{fromColumn}) → ({toRow},{toColumn}) was not accepted");
 
-        // ---------- недостаточный материал ----------
+        #region Insufficient material
 
         [Fact]
         public void KingAndKnightVsKing_IsDrawAfterMove()
@@ -50,8 +50,8 @@ namespace Chess.Tests
         }
 
         [Theory]
-        [InlineData(5, true)]    // слоны c1 и f8 — поля одного цвета
-        [InlineData(2, false)]   // слоны c1 и c8 — разного цвета, мат возможен
+        [InlineData(5, true)]    // bishops c1 and f8: squares of the same color
+        [InlineData(2, false)]   // bishops c1 and c8: different colors, mate is possible
         public void BishopsVsBishops_DrawOnlyOnSameColor(int blackBishopColumn, bool draw)
         {
             ChessGame game = Setup(
@@ -61,14 +61,16 @@ namespace Chess.Tests
             Assert.Equal(draw, game.IsInsufficientMaterial());
         }
 
-        // ---------- повторение ----------
+#endregion
+
+        #region Repetition
 
         [Fact]
         public void SamePositionThreeTimes_IsDraw()
         {
             var game = new ChessGame();
 
-            // Кони туда и обратно дважды: начальная позиция встречается в третий раз
+            // Knights out and back twice: the starting position occurs for the third time
             for (int round = 0; round < 2; round++)
             {
                 Play(game, 7, 6, 5, 5);                   // Ng1–f3
@@ -76,7 +78,7 @@ namespace Chess.Tests
                 Play(game, 5, 5, 7, 6);                   // Nf3–g1
 
                 if (round == 1)
-                    Assert.Null(game.GetResult());        // пока только два раза
+                    Assert.Null(game.GetResult());        // only twice so far
 
                 Play(game, 2, 5, 0, 6);                   // Nf6–g8
             }
@@ -84,7 +86,9 @@ namespace Chess.Tests
             Assert.Equal(new GameResult(null, GameEndReason.ThreefoldRepetition), game.GetResult());
         }
 
-        // ---------- 50 ходов ----------
+#endregion
+
+        #region 50-move rule
 
         [Fact]
         public void HalfMoveClock_ResetsOnPawnMove()
@@ -101,8 +105,8 @@ namespace Chess.Tests
         [Fact]
         public void HundredQuietPlies_IsDraw()
         {
-            // Короли на h1 и h8, ладьи ходят по своим кругам разной длины
-            // (14 и 12 полей) — позиции не повторяются, взятий и пешек нет.
+            // Kings on h1 and h8, the rooks run their own loops of different length
+            // (14 and 12 squares): no repeated positions, no captures, no pawn moves.
             ChessGame game = Setup(
                 (7, 7, PieceType.King, W), (6, 0, PieceType.Rook, W),
                 (0, 7, PieceType.King, B), (1, 1, PieceType.Rook, B));
@@ -128,14 +132,16 @@ namespace Chess.Tests
             Assert.Equal(new GameResult(null, GameEndReason.FiftyMoveRule), game.GetResult());
         }
 
-        // ---------- флаг и материал (B2) ----------
+#endregion
+
+        #region Fallen flag and material
 
         [Theory]
-        // у чёрных голый король — ничья
+        // Black has a bare king: draw
         [InlineData(false, false, false)]
-        // у чёрных конь, у белых пешка: пешка может закрыть королю поле — победа
+        // Black has a knight, White a pawn: the pawn can block the king's square, so a win
         [InlineData(true, true, true)]
-        // у чёрных конь, у белых голый король — мат невозможен, ничья
+        // Black has a knight, White a bare king: mate is impossible, draw
         [InlineData(true, false, false)]
         public void WhiteFlag_DependsOnBlackMaterial(bool blackKnight, bool whitePawn, bool blackWins)
         {
@@ -156,5 +162,7 @@ namespace Chess.Tests
                     : new GameResult(null, GameEndReason.TimeoutVsInsufficientMaterial),
                 result);
         }
+
+        #endregion
     }
 }

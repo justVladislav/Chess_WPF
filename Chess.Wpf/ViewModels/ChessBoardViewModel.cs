@@ -32,10 +32,10 @@ namespace Chess.Wpf.ViewModels
         private readonly HashSet<PosAndIsAttackedCell> _visibleMoves = new();
         private ChessGame _game = new();
 
-        // Партия окончена: ходить больше нельзя, пока не начнётся следующая
+        // The game is over: no moves until the next one starts
         private bool _isFinished;
 
-        // Связь с сервером прервана: ходы не дойдут, доска ждёт переподключения
+        // The connection to the server is lost: moves will not arrive, the board waits for a reconnect
         [ObservableProperty]
         private bool _isOffline;
 
@@ -50,15 +50,15 @@ namespace Chess.Wpf.ViewModels
         public event Action? DrawRequested;
         public event Action<GameResult>? GameEnded;
 
-        // Что сказать игроку о его ходе: отклонён сервером, не дошёл (D4)
+        // What to tell the player about their move: rejected by the server or not delivered
         public event Action<string>? StatusChanged;
         private int? _gameNumber;
 
-        // Номер партии, которую показывает доска. null — локальная партия.
+        // Number of the game the board shows. null: a local game.
         public int? GameNumber => _gameNumber;
 
-        // Сервер сообщил состояние, которое доска не может применить сама:
-        // идёт другая партия или партия уже окончена. Решает владелец сессии.
+        // The server reported a state the board cannot apply by itself:
+        // another game is running or the game is over. The session owner decides.
         public event Action<GameSnapshot>? SessionOutOfSync;
 
         public ChessBoardViewModel(ChessConnectionService connection, IDialogService dialogs)
@@ -86,15 +86,15 @@ namespace Chess.Wpf.ViewModels
             _gameNumber = currentGameNumber;
             SessionMode = mode;
 
-            // Часы прошлой партии больше не должны ни тикать, ни завершать партию
+            // The previous game's clock must neither tick nor end the game
             if (HistoryPanel?.Clock is { } oldClock)
             {
                 oldClock.TimeExpired -= OnLocalTimeExpired;
                 oldClock.Stop();
             }
 
-            // Локально за доской двое — «White» и «Black».
-            // Онлайн важно, кто из двух я: «You» и «Opponent» (D2).
+            // Locally two people share the board: "White" and "Black".
+            // Online it matters which one is me: "You" and "Opponent".
             (string whiteName, string blackName) = mode != GameSessionMode.Online
                 ? ("White", "Black")
                 : _connection.CurrentPlayerColor == PieceColor.Black
@@ -108,8 +108,8 @@ namespace Chess.Wpf.ViewModels
             whiteName,
             blackName);
 
-            // Локально время считает клиент: флаг упал — партия окончена.
-            // Онлайн результат по времени присылает сервер (ClockWatcher).
+            // Locally the client keeps time: the flag fell, the game is over.
+            // Online the server sends the timeout result (ClockWatcher).
             if (mode == GameSessionMode.Local && HistoryPanel.Clock is { } clock)
                 clock.TimeExpired += OnLocalTimeExpired;
 
@@ -132,7 +132,7 @@ namespace Chess.Wpf.ViewModels
             _isFinished = true;
             HistoryPanel?.Clock?.Stop();
 
-            // Выбранная фигура и подсветка ходов после конца партии не нужны
+            // The selected piece and move highlights are not needed after the game ends
             ClearSelection();
         }
 
@@ -141,7 +141,7 @@ namespace Chess.Wpf.ViewModels
             _game = new ChessGame();
             RefreshCellsFromState();
 
-            // Выделение, подсветка ходов и шаха прошлой партии
+            // Selection, move and check highlights of the previous game
             ClearSelection();
             UpdateCheckHighlight();
         }
@@ -151,7 +151,7 @@ namespace Chess.Wpf.ViewModels
             if (_isFinished || SessionMode != GameSessionMode.Local)
                 return;
 
-            // Нечем поставить мат — ничья, а не победа (B2)
+            // No mating material: a draw, not a win
             GameEnded?.Invoke(_game.TimeoutResult(loser));
         }
         private void RefreshCellsFromState()
@@ -198,7 +198,7 @@ namespace Chess.Wpf.ViewModels
                 return;
            
 
-            // Первый клик
+            // First click
             if (_selectedCell is null)
             {
                 if (cell.Piece is null)
@@ -214,13 +214,13 @@ namespace Chess.Wpf.ViewModels
                 return;
             }
 
-            var source = _selectedCell!; // гарантируем анализатору, что значение не null
+            var source = _selectedCell!; // tells the analyzer the value is not null
 
-            // Снимаем предыдущее выделение
+            // Clear the previous selection
             source.IsSelected = false;
             _selectedCell = null;
 
-            // Повторный клик по той же клетке
+            // Second click on the same square
             if (ReferenceEquals(source, cell))
             {
                 HideLegalMoves();
@@ -228,7 +228,7 @@ namespace Chess.Wpf.ViewModels
             }
 
 
-            // Дополнительная явная проверка: у исходной клетки всё ещё должна быть фигура
+            // Extra explicit check: the source square must still hold a piece
             var movingPiece = source.Piece;
             if (movingPiece is null)
                 return;
@@ -297,10 +297,10 @@ namespace Chess.Wpf.ViewModels
 
                 promotion = await _dialogs.ChoosePromotionAsync(movingPiece.Color);
                 if (promotion is null)
-                    return;                                              // окно закрыли — хода нет
+                    return;                                              // dialog closed: no move
 
-                // Пока окно было открыто, мир мог измениться: партия кончилась
-                // (время, сдача), началась новая или доску пересобрали из снимка.
+                // While the dialog was open the world may have changed: the game ended
+                // (time, resignation), a new one started, or the board was rebuilt from a snapshot.
                 if (_isFinished || IsOffline ||
                     !ReferenceEquals(gameBeforeDialog, _game) ||
                     !ReferenceEquals(source.Piece, movingPiece))
@@ -314,7 +314,7 @@ namespace Chess.Wpf.ViewModels
 
                 try
                 {
-                    // Доска не меняется до MoveApplied: отклонённый ход ничего не испортит
+                    // The board does not change until MoveApplied: a rejected move breaks nothing
                     if (!await _connection.SendMoveAsync(roomId, from, to, promotion))
                         StatusChanged?.Invoke("Move rejected by server");
                 }
@@ -323,15 +323,15 @@ namespace Chess.Wpf.ViewModels
                     ClientLog.Error(ex, "Send move");
                     StatusChanged?.Invoke($"Move not sent: {ex.Message}");
 
-                    // Пока ход не дошёл, могли потеряться и сообщения сервера
+                    // While the move was in flight, server messages may have been lost too
                     await ResyncAsync();
                 }
 
                 return;
             }
 
-            // Local. Флаг мог упасть между тиками таймера (или пока было
-            // открыто окно превращения) — такой ход уже не считается.
+            // Local. The flag may have fallen between timer ticks (or while
+            // the promotion dialog was open): such a move no longer counts.
             if (HistoryPanel?.Clock?.CheckExpired() == true)
                 return;
 
@@ -339,7 +339,7 @@ namespace Chess.Wpf.ViewModels
             {   
                 UpdateAfterMove();                
 
-                // Те же правила, что на сервере: мат, пат и ничьи по правилам
+                // Same rules as on the server: checkmate, stalemate and draws by rule
                 if (_game.GetResult() is { } result)
                     GameEnded?.Invoke(result);
 
@@ -348,13 +348,13 @@ namespace Chess.Wpf.ViewModels
 
         private void UpdateCheckHighlight()
         {
-            // Убираем предыдущую подсветку шаха
+            // Clear the previous check highlight
             foreach (var cell in ChessBoardCells)
             {
                 cell.IsChecked = false;
             }
 
-            // Есть ли шах, решает ядро; доска только подсвечивает короля
+            // The core decides whether there is a check; the board only highlights the king
             foreach (var kingColor in new[]
             {
                     PieceColor.White,
@@ -424,10 +424,10 @@ namespace Chess.Wpf.ViewModels
         public async Task ApplyServerMoveAsync(AppliedMove move)
         {
             if (_gameNumber is not int currentGame)
-                return;                                   // локальная партия: сервер ею не управляет
+                return;                                   // local game: not driven by the server
 
             if (move.GameNumber < currentGame)
-                return;                                   // опоздавшее сообщение прошлой партии
+                return;                                   // late message from a previous game
 
             bool expected =
                 move.GameNumber == currentGame &&
@@ -435,7 +435,7 @@ namespace Chess.Wpf.ViewModels
 
             if (!expected || !_game.TryMove(move.From, move.To, move.Promotion))
             {
-                await ResyncAsync();                      // расхождение: берём состояние у сервера
+                await ResyncAsync();                      // mismatch: take the state from the server
                 return;
             }
      
@@ -497,8 +497,8 @@ namespace Chess.Wpf.ViewModels
 
             foreach (ChessMoveRecord move in snapshot.Moves)
             {
-                // Тот же вход, что у живого хода: TryMove сам узнаёт рокировку,
-                // PromotedTo равен null у всех ходов, кроме превращения
+                // Same entry as a live move: TryMove detects castling itself,
+                // PromotedTo is null for every move except a promotion
                 if (!restoredGame.TryMove(move.From, move.To, move.PromotedTo))
                 {
                     throw new InvalidOperationException(
@@ -506,7 +506,7 @@ namespace Chess.Wpf.ViewModels
                 }
             }       
 
-            // Заменяем игру только после успешного Replay
+            // Replace the game only after a successful Replay
             _game = restoredGame;
 
             HideLegalMoves();
@@ -539,8 +539,8 @@ namespace Chess.Wpf.ViewModels
             HistoryPanel?.ApplyClockSnapshot(snapshot);
         }
 
-        // Взять состояние партии у сервера. Вызывается, когда ход сервера
-        // не сошёлся с доской, и после автоматического переподключения.
+        // Take the game state from the server. Called when a server move
+        // does not match the board, and after an automatic reconnect.
         public async Task ResyncAsync()
         {
             if (SessionMode != GameSessionMode.Online ||
@@ -555,20 +555,20 @@ namespace Chess.Wpf.ViewModels
                 if (snapshot is null)
                     return;
 
-                // Та же партия: позицию, историю и часы доска чинит сама
+                // Same game: the board fixes the position, history and clocks itself
                 if (snapshot.GameNumber == _gameNumber)
                     RestoreSnapshot(snapshot);
 
-                // Другая партия или партия окончена: это меняет состояние
-                // сессии и окна, поэтому решает тот, кто сессией владеет
+                // Another game, or the game is over: this changes the session
+                // and window state, so the session owner decides
                 if (snapshot.GameNumber != _gameNumber || snapshot.Result is not null)
                     SessionOutOfSync?.Invoke(snapshot);
             }
             catch (Exception ex)
             {
-                // Сеть могла снова пропасть, снимок мог не воспроизвестись.
-                // Доска остаётся прежней; следующая попытка — при следующем
-                // ходе соперника или переподключении.
+                // The network may have dropped again, or the snapshot may not replay.
+                // The board stays as it was; the next attempt comes with the next
+                // opponent move or reconnect.
                 Debug.WriteLine($"Resync failed: {ex.Message}");
             }
         }

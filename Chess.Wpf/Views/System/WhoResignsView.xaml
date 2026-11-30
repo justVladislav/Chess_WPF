@@ -11,14 +11,14 @@
 
     <Grid Margin="12">
 
-        <!-- Основная карточка -->
+        <!-- Main card -->
         <Border CornerRadius="18"
                 Padding="24"
                 BorderThickness="1"
                 BorderBrush="#506079"
                 RenderTransformOrigin="0.5,0.5">
 
-            <!-- Градиентный фон -->
+            <!-- Gradient background -->
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0"
                                      EndPoint="1,1">
@@ -29,7 +29,7 @@
                 </LinearGradientBrush>
             </Border.Background>
 
-            <!-- Мягкая тень -->
+            <!-- Soft shadow -->
             <Border.Effect>
                 <DropShadowEffect Color="Black"
                                   BlurRadius="20"
@@ -44,7 +44,7 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Заголовок -->
+                <!-- Title -->
                 <StackPanel Grid.Row="0"
                             HorizontalAlignment="Center">
 
@@ -61,7 +61,7 @@
 
                 </StackPanel>
 
-                <!-- Описание -->
+                <!-- Description -->
                 <TextBlock Grid.Row="1"
                            Text="Choose the player who wants to resign.&#10;The opponent will be declared the winner."
                            FontSize="14"
@@ -71,7 +71,7 @@
                            VerticalAlignment="Center"
                            Margin="0,12"/>
 
-                <!-- Кнопки выбора игрока -->
+                <!-- Player choice buttons -->
                 <StackPanel Grid.Row="2">
 
                     <UniformGrid Columns="2">
@@ -98,7 +98,7 @@
 
                     </UniformGrid>
 
-                    <!-- Отмена -->
+                    <!-- Cancel -->
                     <Button Content="Cancel"
                             Click="Cancel_Click"
                             Height="38"

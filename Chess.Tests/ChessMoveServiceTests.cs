@@ -178,11 +178,11 @@ public class ChessMoveServiceTests
 
         Assert.NotNull(moves);
 
-        // Ладья не может уйти в сторону и открыть шах
+        // The rook cannot step aside and expose a check
         Assert.DoesNotContain(moves, m =>
             m.pos == new Position(1, 4));
 
-        // Но может двигаться вдоль линии связки
+        // But it can move along the pin line
         Assert.Contains(moves, m =>
             m.pos == new Position(6, 3));
     }
@@ -237,11 +237,11 @@ public class ChessMoveServiceTests
         Assert.NotNull(moves);
         Assert.Single(moves);
 
-        // Ход вперёд разрешён
+        // Forward move is allowed
         Assert.Contains(moves, m =>
             m.pos == new Position(2, 4));
 
-        // En Passant запрещён
+        // En passant is not allowed
         Assert.DoesNotContain(moves, m =>
             m.pos == new Position(2, 3));
 

@@ -14,29 +14,13 @@
 
     <Grid Margin="12">
 
-        <!--
-        MAIN CARD
-        Border — контейнер WPF, позволяющий задать фон,
-        рамку, скругление, внутренние отступы и визуальные эффекты.
-        -->
+        <!-- Main card -->
         <Border CornerRadius="18"
                 Padding="25"
                 BorderThickness="1"
                 BorderBrush="#506079"
                 Opacity="0"
                 RenderTransformOrigin="0.5,0.5">
-
-            <!--
-            RenderTransformOrigin — точка, относительно
-            которой выполняются визуальные трансформации.
-
-            Значения нормализованы (от 0 до 1):
-            0,0     = левый верхний угол.
-            0.5,0.5 = центр элемента.
-            1,1     = правый нижний угол.
-
-            В нашем случае масштабирование идёт от центра.
-            -->
 
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0"
@@ -109,8 +93,8 @@
                                Margin="0,0,0,12"/>
 
                     <!-- Winner / Draw -->
-                    <!-- Текст строит GameResultViewModel.Apply по GameEndReason;
-                         окно отвечает только за цвет -->
+                    <!-- GameResultViewModel.Apply builds the text from GameEndReason;
+                         the window only sets the color -->
                     <TextBlock FontSize="26"
                                FontWeight="Bold"
                                TextAlignment="Center"
@@ -194,7 +178,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- Кнопка 1: Revanche (Верхний ряд, левая колонка) -->
+                        <!-- Button 1: Rematch (top row, left column) -->
                         <Button Grid.Row="0" Grid.Column="0"
                                 Command="{Binding RevancheCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}"
@@ -205,7 +189,7 @@
                                 FontWeight="SemiBold"
                                 Cursor="Hand"/>
 
-                        <!-- Кнопка 2: New Game (Верхний ряд, правая колонка) -->
+                        <!-- Button 2: New Game (top row, right column) -->
                         <Button Grid.Row="0" Grid.Column="1"
                                 Command="{Binding NewGameCommand}"
                                 Style="{StaticResource PrimaryButtonStyle}"
@@ -216,7 +200,7 @@
                                 FontWeight="SemiBold"
                                 Cursor="Hand"/>
 
-                        <!-- Кнопка 3: Exit (Нижний ряд, растянута на обе колонки) -->
+                        <!-- Button 3: Exit (bottom row, spans both columns) -->
                         <Button Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
                                 Click="Exit_Click"
                                 Content="Exit"                                

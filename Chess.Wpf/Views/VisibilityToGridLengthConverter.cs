@@ -4,9 +4,9 @@ using System.Windows.Data;
 
 namespace Chess.Wpf.Views
 {
-    // Высота строки Grid по видимости её содержимого: видно — доля «*»
-    // из параметра, скрыто — 0. Строка со «*» и скрытым содержимым
-    // иначе всё равно забирала бы свою долю места.
+    // Grid row height from the visibility of its content: visible gives the "*" share
+    // from the parameter, hidden gives 0. Otherwise a "*" row with hidden content
+    // would still take its share of the space.
     public sealed class VisibilityToGridLengthConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

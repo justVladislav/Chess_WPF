@@ -3,15 +3,11 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace Chess.Server
 {
-    // Фоновая служба: замечает упавший флаг в идущих партиях
-    // и рассылает GameFinished обоим игрокам комнаты.
+    // Background service: notices a fallen flag in running games
+    // and sends GameFinished to both players of the room.
     public sealed class ClockWatcher : BackgroundService
     {
         private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(250);
-
-        // Сколько место ушедшего из лобби гостя ждёт его возвращения.
-        // Автопереподключение клиента по умолчанию пробует через 0, 2, 10
-        // и 30 с — всего около 42 с; держим место дольше последней попытки.
 
         private readonly ChessRoomManager _rooms;
         private readonly IHubContext<ChessHub, IChessClient> _hub;
@@ -38,25 +34,25 @@ namespace Chess.Server
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
-                // Сервер останавливается — нормальный выход
+                // The server is stopping: normal exit
             }
         }
 
-        // Один проход по всем комнатам. Отдельным методом — чтобы тест
-        // мог вызвать его сам, не дожидаясь таймера.
+        // One pass over all rooms. A separate method so that a test
+        // can call it directly without waiting for the timer.
         public async Task SweepAsync()
         {
             foreach (var (roomId, room) in _rooms.Snapshot())
             {
-                // Ошибка в одной комнате не должна останавливать службу:
-                // в .NET 8+ необработанное исключение BackgroundService
-                // по умолчанию останавливает весь сервер.
+                // An error in one room must not stop the service:
+                // since .NET 8 an unhandled BackgroundService exception
+                // stops the whole server by default.
                 try
                 {
                     if (room.TryFinishOnTimeout() is { } result)
                         await _hub.Clients.Group(roomId).GameFinished(result);
 
-                    // Хост узнаёт, что место гостя снова свободно
+                    // The host learns that the guest seat is free again
                     if (room.TryReleaseAbandonedGuest())
                         await _hub.Clients.Group(roomId).RoomUpdated(room.GetInfo(roomId));
 

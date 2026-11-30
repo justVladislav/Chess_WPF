@@ -3,8 +3,8 @@ using Chess.Server;
 
 namespace Chess.Tests
 {
-    // Первая партия и реванш должны начинаться одним и тем же способом:
-    // чистая доска, новые часы, следующий номер партии.
+    // The first game and a rematch must start the same way:
+    // a clean board, new clocks, the next game number.
     public class ChessRoomStartTests
     {
         private const string White = "client-white";
@@ -66,12 +66,12 @@ namespace Chess.Tests
         {
             var room = CreateReadyRoom();
 
-            // Стартует только хост (белые)
+            // Only the host (White) can start
             Assert.Null(room.TryStartGame(Black, RoomId));
 
             Assert.NotNull(room.TryStartGame(White, RoomId));
 
-            // Идущую партию нельзя запустить повторно
+            // A running game cannot be started again
             Assert.Null(room.TryStartGame(White, RoomId));
         }
 
@@ -85,13 +85,13 @@ namespace Chess.Tests
             Assert.NotNull(move);
             Assert.NotNull(room.TryResign(Black));
 
-            // Чёрные предлагают, белые принимают
+            // Black offers, White accepts
             Assert.Equal(White, room.TryOfferRematch(Black, RoomId, out _));
             GameStartInfo? rematch = room.TryAcceptRematch(White, RoomId);
 
             AssertFreshRunningGame(room, rematch, expectedGameNumber: 2);
 
-            // Ход принимается сразу, без отдельной команды запуска
+            // A move is accepted right away, without a separate start command
             move = room.TryMakeMove(White, D2, D4);
             Assert.NotNull(move);
         }
@@ -104,12 +104,12 @@ namespace Chess.Tests
             Assert.NotNull(room.TryStartGame(White, RoomId));
             Assert.NotNull(room.TryResign(Black));
 
-            // Реванш никто не предлагал
+            // Nobody offered a rematch
             Assert.Null(room.TryAcceptRematch(White, RoomId));
 
             Assert.Equal(White, room.TryOfferRematch(Black, RoomId, out _));
 
-            // Предложивший не может принять собственное предложение
+            // The offerer cannot accept their own offer
             Assert.Null(room.TryAcceptRematch(Black, RoomId));
         }
     }

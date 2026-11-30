@@ -2,12 +2,12 @@
 
 namespace Chess.Core.Models;
 
-// Фаза комнаты. Один и тот же тип используют сервер (ChessRoom) и клиент.
+// Room phase. The server (ChessRoom) and the client use the same type.
 public enum GamePhase
 {
-    Lobby,      // игроки собираются, партия ещё не начиналась
-    Playing,    // партия идёт
-    Finished    // партия окончена, возможен реванш
+    Lobby,      // players are gathering, no game yet
+    Playing,    // a game is in progress
+    Finished    // the game is over, a rematch is possible
 }
 
 public sealed record GameSnapshot(
@@ -16,10 +16,9 @@ public sealed record GameSnapshot(
     ChessMoveRecord[] Moves,
     int GameNumber,
     GamePhase Phase,
-    GameResult? Result,      // не null только в фазе Finished
-    ClockSnapshot? Clock)    // null, пока время не настроено
+    GameResult? Result,      // not null only in the Finished phase
+    ClockSnapshot? Clock)    // null until the time control is set
 {
-    // Раньше это был отдельный параметр. Теперь значение одно и выводится из фазы.
     public bool IsStarted => Phase == GamePhase.Playing;
 }
 

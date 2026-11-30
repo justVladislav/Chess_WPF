@@ -18,7 +18,7 @@ namespace Chess.Wpf.Views.Adorners
             _image = image;
             _size = size;
 
-            // Adorner не должен перехватывать мышь.
+            // The adorner must not intercept the mouse.
             IsHitTestVisible = false;
         }
 
@@ -26,7 +26,6 @@ namespace Chess.Wpf.Views.Adorners
         {
             _position = position;
 
-            // Просим WPF перерисовать Adorner.
             InvalidateVisual();
         }
 

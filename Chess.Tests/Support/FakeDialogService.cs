@@ -3,18 +3,18 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests.Support
 {
-    // Окна в тестах не нужны: ответы задаёт тест, показы просто записываются.
+    // Tests need no windows: the test sets the answers, shown windows are just recorded.
     public sealed class FakeDialogService : IDialogService
     {
-        // Ответы на вопросы
+        // Answers to questions
         public bool ConfirmAnswer { get; set; } = true;
         public PieceColor? WhoResignsAnswer { get; set; }
         public PieceType? PromotionAnswer { get; set; } = PieceType.Queen;
 
-        // Если задано — отвечает вместо ConfirmAnswer (например, бросает исключение)
+        // If set, answers instead of ConfirmAnswer (for example, throws)
         public Func<ConfirmRequest, Task<bool>>? OnConfirm { get; set; }
 
-        // Что ViewModel просила показать
+        // What the ViewModel asked to show
         public List<ConfirmRequest> Confirms { get; } = new();
         public GameResultViewModel? ShownResult { get; private set; }
         public bool SettingsOpen { get; private set; }
@@ -42,7 +42,7 @@ namespace Chess.Tests.Support
 
         public void CloseSettings() => SettingsOpen = false;
 
-        // Тест изображает игрока, который закрыл настройки крестиком
+        // The test plays a player who closed the settings with the X button
         public void UserClosesSettings()
         {
             SettingsOpen = false;

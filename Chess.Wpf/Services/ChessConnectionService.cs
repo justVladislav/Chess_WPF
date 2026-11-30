@@ -8,10 +8,9 @@ namespace Chess.Wpf.Services
     public sealed class ChessConnectionService : IAsyncDisposable
     {
 
-        // ChessConnectionService — создаётся в потоке UI
         private readonly SynchronizationContext _ui =
             SynchronizationContext.Current
-            ?? throw new InvalidOperationException("Сервис нужно создавать в потоке UI");
+            ?? throw new InvalidOperationException("The service must be created on the UI thread");
 
         private void Raise(Action action) => _ui.Post(_ => action(), null);
 
@@ -34,8 +33,8 @@ namespace Chess.Wpf.Services
         public event Action? ConnectionRestored;
         public event Action? ConnectionClosed;
         public event Action? RoomLost;
-        // Связь восстановлена, и место в комнате возвращено.
-        // За время обрыва клиент мог пропустить любые сообщения.
+        // The connection is back and the room seat is restored.
+        // The client may have missed any messages during the drop.
         public event Action? Reconnected;
 
         public string? RejoinToken { get; private set; }
@@ -50,8 +49,8 @@ namespace Chess.Wpf.Services
             {
                 try
                 {
-                    // У нового соединения новый ConnectionId:
-                    // сначала возвращаем себе место в комнате.
+                    // The new connection has a new ConnectionId:
+                    // first take our room seat back.
                     Raise(() => ConnectionLost?.Invoke());
                     return Task.CompletedTask;
                 }
@@ -65,7 +64,7 @@ namespace Chess.Wpf.Services
 
             _connection.Reconnected += async connectionId =>
             {
-                // Связь есть, но место в комнате ещё не возвращено
+                // Connected again, but the room seat is not restored yet
                 Raise(() => ConnectionRestored?.Invoke());
 
                 bool resumed = false;
@@ -75,12 +74,12 @@ namespace Chess.Wpf.Services
                 if (resumed)
                     Raise(() => Reconnected?.Invoke());
                 else if (CurrentRoomId is not null)
-                    Raise(() => RoomLost?.Invoke());   // «Комната больше не доступна»
+                    Raise(() => RoomLost?.Invoke());   // "The room is no longer available"
             };
 
             _connection.Closed += (error) =>
             {
-                // null — соединение закрыли мы сами (StopAsync/DisposeAsync)
+                // null: we closed the connection ourselves (StopAsync/DisposeAsync)
                 if (error is not null)
                     Raise(() => ConnectionClosed?.Invoke());
 
@@ -168,9 +167,9 @@ namespace Chess.Wpf.Services
             CurrentPlayerColor = result.Color;
             RejoinToken = result.RejoinToken;
 
-            // Сохраняем сессию между запусками приложения. Ошибка диска не должна
-            // превращать успешный вход в исключение (D5): без файла не будет
-            // только Rejoin после перезапуска.
+            // Save the session between app runs. A disk error must not turn
+            // a successful join into an exception: without the file only
+            // Rejoin after a restart is lost.
             try
             {
                 RoomSessionStore.Save(roomId, result.Color, result.RejoinToken);
@@ -219,7 +218,7 @@ namespace Chess.Wpf.Services
 
             if (!await ResumeRoomAsync()) return false;
 
-            Raise(() => Reconnected?.Invoke());   // MainWindowViewModel сам сделает Board.ResyncAsync
+            Raise(() => Reconnected?.Invoke());   // MainWindowViewModel runs Board.ResyncAsync
             return true;
         }
 
@@ -236,10 +235,10 @@ namespace Chess.Wpf.Services
             return color is not null;
         }
 
-        // Комнаты на сервере больше нет: возвращаться некуда
+        // The room is gone from the server: nowhere to return to
         public void ForgetRoom()
         {
-            // Токен мёртвой комнаты: Rejoin по нему уже не пройдёт
+            // A token of a dead room: Rejoin with it will fail
             if (CurrentRoomId is string roomId && CurrentPlayerColor is PieceColor color)
             {
                 try { RoomSessionStore.Delete(roomId, color); }

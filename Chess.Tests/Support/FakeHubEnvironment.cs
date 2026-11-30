@@ -8,14 +8,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Chess.Tests.Support
 {
-    // Одно сообщение, дошедшее до одного соединения.
+    // One message delivered to one connection.
     public sealed record Delivery(string ConnectionId, string Message, object? Payload);
 
-    // Подставное окружение SignalR для модульных тестов хаба.
-    // Сети нет: вместо неё ведётся список «кому что доставлено».
-    // Группы работают как на настоящем сервере, поэтому тест проверяет
-    // не способ адресации (Group, Client, OthersInGroup...), а результат:
-    // какое соединение получило какое сообщение.
+    // A fake SignalR environment for hub unit tests.
+    // No network: instead there is a list of "who got what".
+    // Groups work as on a real server, so a test checks
+    // not the addressing method (Group, Client, OthersInGroup...) but the result:
+    // which connection received which message.
     public sealed class FakeHubEnvironment
     {
         private readonly Dictionary<string, HashSet<string>> _groups = new();
@@ -24,7 +24,7 @@ namespace Chess.Tests.Support
 
         public ChessRoomManager Rooms { get; }
 
-        // time — часы для комнат; без него комнаты живут по системному времени
+        // time: the rooms' clock; without it rooms use the system time
         public FakeHubEnvironment(TimeProvider? time = null)
         {
             Rooms = new ChessRoomManager(time);
@@ -32,11 +32,11 @@ namespace Chess.Tests.Support
 
         public IReadOnlyList<Delivery> AllDeliveries => _deliveries;
 
-        // Хаб «снаружи», как его видит ClockWatcher (IHubContext)
+        // The hub "from outside", as ClockWatcher sees it (IHubContext)
         public IHubContext<ChessHub, IChessClient> HubContext => new FakeHubContext(this);
 
-        // Хаб «от имени» соединения. SignalR тоже создаёт новый экземпляр
-        // хаба на каждый вызов, так что один хаб на вызов — это честно.
+        // The hub "on behalf of" a connection. SignalR also creates a new hub
+        // instance per call, so one hub per call is fair.
         public ChessHub HubFor(string connectionId)
         {
             _connections.Add(connectionId);
@@ -52,8 +52,8 @@ namespace Chess.Tests.Support
         public IReadOnlyList<Delivery> ReceivedBy(string connectionId) =>
             _deliveries.Where(d => d.ConnectionId == connectionId).ToList();
 
-        // Забыть всё доставленное до этого момента, чтобы дальше
-        // проверять сообщения только одного действия.
+        // Forget everything delivered so far, so that from here on
+        // only the messages of one action are checked.
         public void ForgetDeliveries() => _deliveries.Clear();
 
         private IEnumerable<string> Members(string groupName) =>
@@ -61,7 +61,7 @@ namespace Chess.Tests.Support
 
         private IChessClient ProxyFor(IEnumerable<string> recipients)
         {
-            // Получатели фиксируются в момент обращения к Clients.Xxx(...).
+            // Recipients are fixed at the moment Clients.Xxx(...) is called.
             string[] targets = recipients.Distinct().ToArray();
 
             return RecordingClientProxy.Create((message, payload) =>
@@ -103,7 +103,7 @@ namespace Chess.Tests.Support
             public IChessClient OthersInGroup(string groupName) =>
                 env.ProxyFor(env.Members(groupName).Where(c => c != callerId));
 
-            // Пользователей (авторизации) в проекте нет — таким адресатам никто не соответствует.
+            // The project has no users (authentication): no recipient matches.
             public IChessClient User(string userId) => env.ProxyFor([]);
 
             public IChessClient Users(IReadOnlyList<string> userIds) => env.ProxyFor([]);
@@ -174,9 +174,9 @@ namespace Chess.Tests.Support
         }
     }
 
-    // Реализует IChessClient «на лету»: вызов любого метода интерфейса
-    // записывается как отправленное сообщение. Благодаря этому подставной
-    // клиент не нужно дописывать, когда в IChessClient появляются новые сообщения.
+    // Implements IChessClient on the fly: a call to any interface method
+    // is recorded as a sent message. Thanks to this the fake client
+    // needs no changes when IChessClient gets new messages.
     public class RecordingClientProxy : DispatchProxy
     {
         private Action<string, object?>? _record;
@@ -190,7 +190,7 @@ namespace Chess.Tests.Support
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
-            // У сообщений IChessClient ноль или один аргумент.
+            // IChessClient messages have zero or one argument.
             _record!(targetMethod!.Name, args is { Length: > 0 } ? args[0] : null);
 
             return Task.CompletedTask;

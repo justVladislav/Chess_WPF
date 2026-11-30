@@ -5,7 +5,7 @@ using System.Windows;
 namespace Chess.Wpf.Views
 {
     /// <summary>
-    /// Логика взаимодействия для PiecePromotionView.xaml
+    /// Interaction logic for PiecePromotionView.xaml
     /// </summary>
     public partial class PiecePromotionView : Window, INotifyPropertyChanged
     {

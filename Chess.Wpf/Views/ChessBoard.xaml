@@ -96,22 +96,19 @@
                                 <Ellipse>
                                     <Ellipse.Style>
                                         <Style TargetType="Ellipse">
-                                            <!-- Дефолтные размеры -->
                                             <Setter Property="Width" Value="28"/>
                                             <Setter Property="Height" Value="28"/>
 
-                                            <!-- Базовые дефолтные значения (для IsLegalMove) -->
+                                            <!-- Defaults for IsLegalMove -->
                                             <Setter Property="Fill" Value="#66000000"/>
                                             <Setter Property="Stroke" Value="Transparent"/>
                                             <Setter Property="StrokeThickness" Value="0"/>
                                             <Setter Property="Visibility" Value="{Binding IsLegalMove, Converter={StaticResource BoolToVisibility}}"/>
 
                                             <Style.Triggers>
-                                                <!-- Используем MultiDataTrigger для проверки нескольких условий -->
                                                 <DataTrigger Binding="{Binding ShouldHighlight}"
                                                                         Value="True">
 
-                                                    <!-- Эти сеттеры применятся ТОЛЬКО если ОБА условия равны True -->
                                                     <Setter Property="Fill" Value="#33FF0000"/>
                                                     <Setter Property="Stroke" Value="Red"/>
                                                     <Setter Property="StrokeThickness" Value="3"/>

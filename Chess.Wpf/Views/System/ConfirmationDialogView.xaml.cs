@@ -5,7 +5,7 @@ using System.Windows;
 namespace Chess.Wpf.Views.Dialogs
 {
     /// <summary>
-    /// Логика взаимодействия для DrawOfferView.xaml
+    /// Interaction logic for ConfirmationDialogView.xaml
     /// </summary>
     public partial class ConfirmationDialogView : Window
     {

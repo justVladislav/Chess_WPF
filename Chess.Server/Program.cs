@@ -3,8 +3,8 @@ using Chess.Server;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Сервер можно зарегистрировать службой Windows (sc.exe create, см. README).
-// Запущенный из консоли, он работает как раньше: вызов ничего не меняет.
+// The server can be registered as a Windows service (sc.exe create, see README).
+// Started from a console, it works as before: this call changes nothing.
 builder.Host.UseWindowsService(options => options.ServiceName = "ChessServer");
 
 builder.Services.AddSignalR();

@@ -86,14 +86,14 @@ public partial class GameSetupViewModel : ObservableObject
     public event Action<TimeControl>? SessionReadyLocal;
     public event Action<GameSnapshot>? SessionResumed;
 
-    // Номер последней партии, для которой уже поднят SessionReady.
+    // Number of the last game SessionReady was already raised for.
     private int _currentGameNumber;
 
     public GameSetupViewModel(ChessConnectionService connection)
     {
         _connection = connection;        
-        // Сервис соединения сам поднимает события в потоке UI,
-        // поэтому Dispatcher здесь не нужен.
+        // The connection service raises events on the UI thread,
+        // so no Dispatcher is needed here.
         _connection.RoomUpdated += ApplyRoomInfo;
         _connection.GameStarted += OnGameStarted;
 
@@ -269,7 +269,7 @@ public partial class GameSetupViewModel : ObservableObject
         }
     }
 
-    // Комната пропала с сервера: снова можно создать комнату или войти в другую
+    // The room disappeared from the server: a room can be created or joined again
     public void LeaveRoom()
     {
         RoomId = null;
@@ -279,7 +279,7 @@ public partial class GameSetupViewModel : ObservableObject
         IsStarted = false;
         TitleText = null;
 
-        // Иначе первая партия новой комнаты (номер 1) сочтётся повтором
+        // Otherwise the first game of a new room (number 1) would count as a repeat
         _currentGameNumber = 0;
 
         StatusText = "Room closed. Create a new room or join another";
@@ -293,19 +293,19 @@ public partial class GameSetupViewModel : ObservableObject
         SessionReadyLocal?.Invoke(time);
     }
 
-    // Единственный вход в новую партию — и первую, и реванш.
+    // The single entry into a new game, the first one and a rematch.
     private void OnGameStarted(GameStartInfo start)
     {
         if (start.Room.RoomId != RoomId)
             return;
 
-        // Состояние комнаты приходит в том же сообщении,
-        // отдельный RoomUpdated при старте не нужен.
+        // The room state comes in the same message,
+        // no separate RoomUpdated is needed at start.
         ApplyRoomInfo(start.Room);
 
         if (start.GameNumber == _currentGameNumber ||
             start.Room.TimeControl is null)
-            return;                       // повтор уже обработанного сообщения
+            return;                       // repeat of an already handled message
 
         _currentGameNumber = start.GameNumber;
         SessionReady?.Invoke(start);
@@ -390,8 +390,8 @@ public partial class GameSetupViewModel : ObservableObject
 
         TitleText = $"Player: {PlayerColor}, {ConfiguredModeAndTime}";
 
-        // Проверяем отключения только для занятых мест.
-        // Во время запущенной партии оба места уже заняты.
+        // Check disconnects only for taken seats.
+        // While a game runs both seats are taken.
         bool whiteDisconnected =
             !info.WhiteOnline && (info.HasWhite || info.IsStarted);
 
@@ -484,7 +484,7 @@ public partial class GameSetupViewModel : ObservableObject
 
             if (restoredColor != color)
             {
-                // Сервер токен не принял: комнаты нет или место занято. Файл больше не нужен (D5).
+                // The server rejected the token: no room or the seat is taken. The file is no longer needed.
                 if (restoredColor is null)
                     RoomSessionStore.Delete(id, color);
 

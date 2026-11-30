@@ -6,8 +6,8 @@ namespace Chess.Wpf.Services;
 public sealed record ClientSettings
 {
     public const string FileName = "appsettings.json";
-    // Значение по умолчанию: файла нет или в нём нет ключа.
-    // Совпадает с Kestrel:Endpoints в Chess.Server/appsettings.json.
+    // Default when there is no file or no key in it.
+    // Matches Kestrel:Endpoints in Chess.Server/appsettings.json.
     public string ServerUrl { get; init; } = "http://localhost:7001/chess";
     private static readonly JsonSerializerOptions Json = new()
     {
