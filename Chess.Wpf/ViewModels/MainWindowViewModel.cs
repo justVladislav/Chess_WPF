@@ -14,6 +14,7 @@ namespace Chess.Wpf.ViewModels
         private readonly IDialogService _dialogs;
         public GameSetupViewModel Setup { get; }
         public ChessBoardViewModel Board { get; }
+        public ChatViewModel Chat { get; }
 
         [ObservableProperty]
         private GameResultViewModel _gameResult;
@@ -30,6 +31,7 @@ namespace Chess.Wpf.ViewModels
             _dialogs = dialogs;
             Setup = new GameSetupViewModel(connection);
             Board = new ChessBoardViewModel(connection, dialogs);
+            Chat = new ChatViewModel(connection, Setup);
 
             GameResult = new GameResultViewModel();
             _connection = connection;

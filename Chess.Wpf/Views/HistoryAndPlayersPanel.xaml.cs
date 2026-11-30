@@ -1,26 +1,22 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Windows;
+﻿using System.Collections.Specialized;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace Chess.Wpf.Views
 {
-    /// <summary>
-    /// Логика взаимодействия для HistoryAndPlayersPanel.xaml
-    /// </summary>
     public partial class HistoryAndPlayersPanel : UserControl
     {
         public HistoryAndPlayersPanel()
         {
             InitializeComponent();
+
+            // Новое сообщение чата должно быть видно сразу, без прокрутки руками
+            ((INotifyCollectionChanged)ChatItems.Items).CollectionChanged += (_, e) =>
+            {
+                // Прокручиваем после разметки: иначе новая строка ещё не измерена
+                if (e.Action == NotifyCollectionChangedAction.Add)
+                    Dispatcher.InvokeAsync(ChatScroll.ScrollToEnd, DispatcherPriority.Background);
+            };
         }
     }
 }

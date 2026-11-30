@@ -29,6 +29,7 @@ namespace Chess.Wpf.Services
         public event Action? NewGameOffered;
         public event Action? NewGameAccepted;
         public event Action? NewGameDeclined;
+        public event Action<ChatMessage>? ChatReceived;
         public event Action? ConnectionLost;
         public event Action? ConnectionRestored;
         public event Action? ConnectionClosed;
@@ -118,6 +119,9 @@ namespace Chess.Wpf.Services
 
             _connection.On(nameof(IChessClient.NewGameDeclined),
                 () => Raise(() => NewGameDeclined?.Invoke()));
+
+            _connection.On<ChatMessage>(nameof(IChessClient.ChatReceived),
+                message => Raise(() => ChatReceived?.Invoke(message)));
 
         }
 
@@ -258,6 +262,12 @@ namespace Chess.Wpf.Services
             return _connection.InvokeAsync<GameSnapshot?>(
                 "GetGameSnapshot",
                 roomId);
+        }
+
+        public Task<bool> SendChatMessageAsync(string roomId, string text)
+        {
+            return _connection.InvokeAsync<bool>(
+                "SendChatMessage", roomId, text);
         }
 
         public Task<bool> TryResignAsync(string roomId)

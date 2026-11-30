@@ -71,6 +71,9 @@ sc.exe delete ChessServer
 2. Guest: *Online* → *Join Room* → enter the Room ID → *Connect*.
 3. The host chooses the time control and clicks *Start Online Game*. The host plays White.
 
+During an online game the players can talk in the **Chat** panel on the right (Enter or *Send*).
+The server does not store the chat: it is gone after the client restarts.
+
 If the client closed in the middle of a game: *Online* → *Join Room* → the same Room ID →
 *Rejoin White* or *Rejoin Black*. The position, move history and clocks come back from the server.
 The client recovers from short connection drops on its own; if the server does not respond
