@@ -366,6 +366,24 @@ public sealed class ChessRoom
         }
     }
 
+    // Писать в чат может только игрок этой комнаты, в любой фазе:
+    // в лобби, во время партии и после неё.
+    public ChatMessage? TryCreateChatMessage(string connectionId, string? text)
+    {
+        string trimmed = text?.Trim() ?? "";
+
+        if (trimmed.Length is 0 or > ChatMessage.MaxLength)
+            return null;
+
+        lock (_sync)
+        {
+            if (_closed || ColorOf(connectionId) is not { } from)
+                return null;
+
+            return new ChatMessage(from, trimmed, _time.GetUtcNow());
+        }
+    }
+
     public GameResult? TryResign(string connectionId)
     {
         lock (_sync)

@@ -191,6 +191,21 @@ namespace Chess.Server
             return true;
         }
 
+        // Сообщение получают оба игрока, включая автора: так у обоих
+        // одинаковый порядок сообщений и время сервера.
+        public async Task<bool> SendChatMessage(string roomId, string text)
+        {
+            if (FindRoom(ref roomId) is not { } room)
+                return false;
+
+            if (room.TryCreateChatMessage(Context.ConnectionId, text) is not { } message)
+                return false;
+
+            await Clients.Group(roomId).ChatReceived(message);
+
+            return true;
+        }
+
         public async Task<bool> OfferDraw(string roomId)
         {
             if (FindRoom(ref roomId) is not { } room)

@@ -14,6 +14,7 @@ namespace Chess.Core.Models
         Task DrawDeclined();
         Task RematchOffered();
         Task RematchDeclined();
+        Task ChatReceived(ChatMessage message);
     }
 
 

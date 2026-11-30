@@ -65,7 +65,10 @@ namespace Chess.Wpf
             }
 
             _disconnected = true;
-            Close();
+
+            // Без соединения DisconnectAsync уже завершён, и мы всё ещё внутри
+            // Closing, где Close() запрещён. Закрываем после выхода из обработчика.
+            _ = Dispatcher.InvokeAsync(Close);
         }
 
     }

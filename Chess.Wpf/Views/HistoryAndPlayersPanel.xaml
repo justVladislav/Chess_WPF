@@ -9,6 +9,8 @@
     <UserControl.Resources>
         <!-- Десятые секунды на последних 10 секундах (D6) -->
         <local:ClockTimeConverter x:Key="ClockTime"/>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+        <local:VisibilityToGridLengthConverter x:Key="VisibleToStars"/>
     </UserControl.Resources>
 
     <Grid>
@@ -58,10 +60,18 @@
                                FontSize="26"/>
                 </StackPanel>
 
-                <GroupBox Grid.Row="2"
+                <Grid Grid.Row="2" Margin="0,20">
+                    <!-- История и чат делят место 3:2; без чата история занимает всё -->
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="3*"/>
+                        <RowDefinition Height="{Binding Visibility, ElementName=ChatBox,
+                                        Converter={StaticResource VisibleToStars},
+                                        ConverterParameter=2}"/>
+                    </Grid.RowDefinitions>
+
+                <GroupBox Grid.Row="0"
                           Header="Moves History"
-                          Foreground="White"
-                          Margin="0,20">
+                          Foreground="White">
 
                     <Grid Background="#303030">
                         <Grid.ColumnDefinitions>
@@ -118,6 +128,90 @@
                         </Grid>
                     </Grid>
                 </GroupBox>
+
+                <!-- Чат онлайн-комнаты: DataContext панели — история, поэтому
+                     ChatViewModel берём у окна, как и строку статуса выше -->
+                <GroupBox x:Name="ChatBox"
+                          Grid.Row="1"
+                          Header="Chat"
+                          Foreground="White"
+                          Margin="0,10,0,0"
+                          DataContext="{Binding DataContext.Chat,
+                          RelativeSource={RelativeSource AncestorType=Window}}"
+                          Visibility="{Binding IsAvailable,
+                          Converter={StaticResource BoolToVisibility},
+                          FallbackValue=Collapsed}">
+
+                    <Grid Background="#303030">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <ScrollViewer x:Name="ChatScroll"
+                                      Grid.Row="0"
+                                      Margin="5"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="ChatItems"
+                                          ItemsSource="{Binding Messages}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock TextWrapping="Wrap"
+                                                   Foreground="White"
+                                                   FontSize="14"
+                                                   Margin="0,0,0,4">
+                                            <Run Text="{Binding Time, Mode=OneWay}"
+                                                 Foreground="#909090"/>
+                                            <Run Text="{Binding Author, Mode=OneWay}"
+                                                 FontWeight="Bold">
+                                                <Run.Style>
+                                                    <Style TargetType="Run">
+                                                        <Setter Property="Foreground" Value="#93C5FD"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsMine}" Value="True">
+                                                                <Setter Property="Foreground" Value="LightGreen"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Run.Style>
+                                            </Run><Run Text=":"/>
+                                            <Run Text="{Binding Text, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <Grid Grid.Row="1" Margin="5,0,5,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBox Grid.Column="0"
+                                     FontSize="14"
+                                     Padding="4,3"
+                                     VerticalContentAlignment="Center"
+                                     MaxLength="{Binding MaxLength, Mode=OneTime}"
+                                     Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding SendCommand}"/>
+                                </TextBox.InputBindings>
+                            </TextBox>
+
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Height="30"
+                                    Padding="10,0"
+                                    FontSize="13"
+                                    Margin="5,0,0,0"
+                                    Content="Send"
+                                    Command="{Binding SendCommand}"/>
+                        </Grid>
+                    </Grid>
+                </GroupBox>
+                </Grid>
 
 
                 <UniformGrid Grid.Row="3"
