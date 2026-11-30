@@ -1,111 +1,111 @@
 # Chess
 
-Шахматы для двоих: за одним компьютером или онлайн через свой сервер.
-Клиент — WPF (.NET 10), сервер — ASP.NET Core SignalR. Партию ведёт сервер:
-он проверяет ходы, считает время и решает, чем закончилась партия.
+Two-player chess: on one computer or online through your own server.
+The client is WPF (.NET 10), the server is ASP.NET Core SignalR. The server runs the game:
+it validates moves, keeps the clocks and decides how the game ends.
 
-## Состав
+## Projects
 
-| Папка | Что внутри |
+| Folder | Contents |
 |---|---|
-| `Chess.Core` | Правила: ходы, шах, мат, пат, рокировка, взятие на проходе, превращение, ничьи по правилам |
-| `Chess.Server` | Сервер: комнаты, часы, хаб `/chess` |
-| `Chess.Wpf` | Клиент `ChessClient.exe` (WPF) |
-| `Chess.Tests` | Тесты: правила, сервер, ViewModel без окон, сквозные «клиент — сервер» |
+| `Chess.Core` | Rules: moves, check, checkmate, stalemate, castling, en passant, promotion, draws by rule |
+| `Chess.Server` | Server: rooms, clocks, the `/chess` hub |
+| `Chess.Wpf` | Client `ChessClient.exe` (WPF) |
+| `Chess.Tests` | Tests: rules, server, view models without windows, end-to-end client–server |
 
-## Требования
+## Requirements
 
-- **Игрокам:** Windows 10/11 x64. Ставить ничего не нужно — в архиве своя копия .NET.
-- **Для сборки:** Windows, [.NET 10 SDK](https://dotnet.microsoft.com/download).
+- **Players:** Windows 10/11 x64. Nothing to install: the archive includes its own copy of .NET.
+- **Building:** Windows, [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
-## Быстрый старт из архивов
+## Quick start from the archives
 
-Архивы собирает `publish.ps1` (см. ниже) или берутся из GitHub Releases:
-`ChessServer-win-x64-<версия>.zip` и `ChessClient-win-x64-<версия>.zip`.
+The archives are built by `publish.ps1` (see below) or downloaded from GitHub Releases:
+`ChessServer-win-x64-<version>.zip` and `ChessClient-win-x64-<version>.zip`.
 
-### Сервер
+### Server
 
-1. Распаковать архив сервера и запустить `Chess.Server.exe`. Окно консоли должно оставаться открытым.
-2. Порт задаётся в `appsettings.json` рядом с exe, по умолчанию 7001:
+1. Unpack the server archive and run `Chess.Server.exe`. Keep the console window open.
+2. The port is set in `appsettings.json` next to the exe, 7001 by default:
    ```json
    "Kestrel": { "Endpoints": { "Http": { "Url": "http://0.0.0.0:7001" } } }
    ```
-3. Чтобы к серверу подключались с других компьютеров, откройте порт в брандмауэре
-   (PowerShell от администратора):
+3. To let other computers connect, open the port in the firewall
+   (PowerShell as administrator):
    ```powershell
    netsh advfirewall firewall add rule name="Chess Server" dir=in action=allow protocol=TCP localport=7001
    ```
 
-**Как служба Windows** (не нужно держать окно открытым; PowerShell от администратора, путь — ваш):
+**As a Windows service** (no console window to keep open; PowerShell as administrator, use your own path):
 
 ```powershell
 sc.exe create ChessServer binPath= "C:\Chess\Server\Chess.Server.exe" start= auto
 sc.exe start ChessServer
-# остановить и удалить:
+# stop and remove:
 sc.exe stop ChessServer
 sc.exe delete ChessServer
 ```
 
-**Linux:** `.\publish.ps1 -ServerRuntime linux-x64`, затем на сервере `./Chess.Server`.
+**Linux:** `.\publish.ps1 -ServerRuntime linux-x64`, then run `./Chess.Server` on the server.
 
-### Клиент
+### Client
 
-1. Распаковать архив клиента.
-2. В `appsettings.json` рядом с `ChessClient.exe` указать адрес сервера:
+1. Unpack the client archive.
+2. Set the server address in `appsettings.json` next to `ChessClient.exe`:
    ```json
    { "ServerUrl": "http://192.168.1.10:7001/chess" }
    ```
-   Или передать его при запуске: `ChessClient.exe --server http://192.168.1.10:7001/chess`.
-3. Запустить `ChessClient.exe`.
+   Or pass it on the command line: `ChessClient.exe --server http://192.168.1.10:7001/chess`.
+3. Run `ChessClient.exe`.
 
-## Как сыграть
+## How to play
 
-**За одним компьютером:** *Local* → выбрать время → партия начинается.
+**On one computer:** *Local* → choose the time control → the game starts.
 
-**Онлайн:**
+**Online:**
 
-1. Хост: *Online* → *Create Room* → *Create Room*. Появится **Room ID** — передайте его сопернику.
-2. Гость: *Online* → *Join Room* → ввести Room ID → *Connect*.
-3. Хост выбирает время и нажимает *Start Online Game*. Хост играет белыми.
+1. Host: *Online* → *Create Room* → *Create Room*. A **Room ID** appears; send it to your opponent.
+2. Guest: *Online* → *Join Room* → enter the Room ID → *Connect*.
+3. The host chooses the time control and clicks *Start Online Game*. The host plays White.
 
-Если клиент закрылся посреди партии: *Online* → *Join Room* → тот же Room ID →
-*Rejoin White* или *Rejoin Black*. Позиция, история и часы вернутся с сервера.
-Обрыв связи клиент переживает сам; если сервер не отвечает дольше ~40 секунд,
-появится окно *Rejoin*.
+If the client closed in the middle of a game: *Online* → *Join Room* → the same Room ID →
+*Rejoin White* or *Rejoin Black*. The position, move history and clocks come back from the server.
+The client recovers from short connection drops on its own; if the server does not respond
+for more than ~40 seconds, the *Rejoin* window appears.
 
-Партия заканчивается матом, патом, сдачей, ничьей по согласию, по времени и
-ничьими по правилам: троекратное повторение, 50 ходов без взятий и ходов пешкой,
-недостаточный материал. Флаг при недостаточном материале соперника — ничья.
+A game ends by checkmate, stalemate, resignation, draw by agreement, on time, and by
+draws by rule: threefold repetition, the 50-move rule and insufficient material.
+Running out of time when the opponent has insufficient material is a draw.
 
-## Сборка и тесты
+## Build and test
 
 ```powershell
 dotnet build Chess.slnx
 dotnet test Chess.Tests
 ```
 
-Тесты поднимают настоящий сервер внутри процесса на свободном порту, отдельно
-запускать сервер не нужно.
+The tests start a real server in-process on a free port, so there is no need to run
+the server separately.
 
-### Сборка для раздачи
+### Building for distribution
 
 ```powershell
-.\publish.ps1                       # версия 1.0.0, сервер под Windows
+.\publish.ps1                       # version 1.0.0, Windows server
 .\publish.ps1 -Version 1.0.1 -ServerRuntime linux-x64
 ```
 
-Результат — в `artifacts\`: клиент одним `ChessClient.exe` (~67 МБ) с `appsettings.json`
-и папка сервера, оба в zip.
+The output goes to `artifacts\`: the client as a single `ChessClient.exe` (~67 MB) with `appsettings.json`,
+and the server folder, both zipped.
 
-## Файлы клиента
+## Client files
 
 `%LOCALAPPDATA%\ChessWpf\`:
 
-- `Logs\client.log` — журнал ошибок клиента;
-- `Sessions\` — токены для Rejoin (зашифрованы DPAPI, файлы старше суток удаляются при запуске).
+- `Logs\client.log` — client error log;
+- `Sessions\` — tokens for Rejoin (encrypted with DPAPI; files older than one day are deleted at startup).
 
 ## CI
 
-`.github/workflows/ci.yml`: на каждый push и pull request — сборка и тесты на `windows-latest`.
-Тег `v*` (например, `v1.0.0`) дополнительно собирает архивы через `publish.ps1` и
-публикует их в GitHub Release.
+`.github/workflows/ci.yml`: every push and pull request builds and tests on `windows-latest`.
+A `v*` tag (for example, `v1.0.0`) also builds the archives with `publish.ps1` and
+publishes them as a GitHub Release.
