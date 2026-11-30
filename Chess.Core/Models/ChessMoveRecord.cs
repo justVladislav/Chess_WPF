@@ -23,11 +23,11 @@ namespace Chess.Core.Models
 
     public sealed record AppliedMove(
     int GameNumber,
-    int Ply,                 // порядковый номер полухода в партии, с 1
+    int Ply,                 // half-move number in the game, starting at 1
     Position From,
     Position To,
     ClockSnapshot Clock,
-    GameResult? Result,          // не null, если этим ходом партия закончилась
-    PieceType? Promotion = null); // не null, если пешка превратилась
+    GameResult? Result,          // not null if this move ended the game
+    PieceType? Promotion = null); // not null if a pawn was promoted
 
 }

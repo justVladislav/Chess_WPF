@@ -3,10 +3,10 @@ using System.Windows.Data;
 
 namespace Chess.Wpf.Views
 {
-    // Время на часах (D6). В конце партии важны десятые секунды:
-    //   1:05:00  — час и больше
-    //   3:00     — минуты
-    //   0:09.4   — последние 10 секунд
+    // Clock text. Tenths of a second matter at the end of a game:
+    //   1:05:00  an hour or more
+    //   3:00     minutes
+    //   0:09.4   the last 10 seconds
     public sealed class ClockTimeConverter : IValueConverter
     {
         private static readonly TimeSpan TenthsBelow = TimeSpan.FromSeconds(10);

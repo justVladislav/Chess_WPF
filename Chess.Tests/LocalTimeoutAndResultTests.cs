@@ -5,8 +5,8 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests
 {
-    // Окно результата строит тексты по GameEndReason.
-    // Окон здесь нет: проверяется только GameResultViewModel.
+    // The result window builds its texts from GameEndReason.
+    // No windows here: only GameResultViewModel is checked.
     public class GameResultViewModelTests
     {
         [Theory]
@@ -46,7 +46,7 @@ namespace Chess.Tests
         }
     }
 
-    // Локальная партия: время считает клиент, сервера нет.
+    // Local game: the client keeps time, no server.
     public class LocalTimeoutTests : IDisposable
     {
         private static readonly Position E2 = new(6, 4);
@@ -56,8 +56,8 @@ namespace Chess.Tests
 
         public void Dispose() => _ui.Dispose();
 
-        // Соединение нужно конструктору ViewModel, но в локальной партии
-        // оно не подключается, поэтому адрес не важен.
+        // The ViewModel constructor needs a connection, but in a local game
+        // it never connects, so the address does not matter.
         private static ChessConnectionService OfflineConnection() =>
             new("http://localhost:1/chess");
 
@@ -83,12 +83,12 @@ namespace Chess.Tests
             {
                 var dialogs = new FakeDialogService();
 
-                // 0 минут: флаг белых падает на первом тике часов
+                // 0 minutes: White's flag falls on the first clock tick
                 MainWindowViewModel vm = await StartLocalGameAsync(dialogs, minutes: 0);
 
                 await _ui.WaitUntilAsync(
                     () => vm.ActualSessionState == GameSessionState.Finished,
-                    "локальная партия закончилась по времени без участия игрока");
+                    "the local game ended on time without player action");
 
                 Assert.Same(vm.GameResult, dialogs.ShownResult);
                 Assert.Equal(GameEndReason.Timeout, vm.GameResult.Reason);
@@ -104,8 +104,8 @@ namespace Chess.Tests
                 var dialogs = new FakeDialogService();
                 MainWindowViewModel vm = await StartLocalGameAsync(dialogs, minutes: 0);
 
-                // Ход сразу после старта: до первого тика таймера,
-                // но время белых уже вышло
+                // A move right after the start: before the first timer tick,
+                // but White's time is already up
                 ChessCellViewModel from = Cell(vm.Board, E2);
                 ChessCellViewModel to = Cell(vm.Board, E4);
 
@@ -125,12 +125,12 @@ namespace Chess.Tests
                 var dialogs = new FakeDialogService();
                 MainWindowViewModel vm = await StartLocalGameAsync(dialogs, minutes: 1);
 
-                await _ui.SettleAsync(500);   // несколько тиков часов
+                await _ui.SettleAsync(500);   // a few clock ticks
 
                 Assert.Equal(GameSessionState.Playing, vm.ActualSessionState);
                 Assert.Null(dialogs.ShownResult);
 
-                vm.Board.FinishGame();       // остановить часы
+                vm.Board.FinishGame();       // stop the clocks
             });
 
         [Fact]
@@ -142,10 +142,10 @@ namespace Chess.Tests
 
                 await _ui.WaitUntilAsync(
                     () => vm.ActualSessionState == GameSessionState.Finished,
-                    "первая партия закончилась по времени");
+                    "the first game ended on time");
 
-                // Реванш с нормальным временем: часы первой партии
-                // не должны завершить вторую
+                // A rematch with normal time: the first game's clock
+                // must not end the second one
                 vm.Setup.StartLocal(new TimeControl(1, 0));
                 Assert.Equal(GameSessionState.Playing, vm.ActualSessionState);
                 Assert.Null(dialogs.ShownResult);

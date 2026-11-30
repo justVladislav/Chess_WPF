@@ -6,8 +6,8 @@ using System.Windows.Threading;
 
 namespace Chess.Wpf.Views
 {
-    // Единственное место, которое знает, какие окна есть и как их открыть.
-    // Решений по игре здесь нет: показать окно и вернуть ответ.
+    // The only place that knows which windows exist and how to open them.
+    // No game decisions here: show a window and return the answer.
     public sealed class WpfDialogService : IDialogService
     {
         private readonly Window _owner;
@@ -19,16 +19,16 @@ namespace Chess.Wpf.Views
         {
             _owner = owner;
 
-            // Когда закрывается главное окно, дочерние закрываются сами.
-            // Считать это действием игрока нельзя.
+            // When the main window closes, child windows close by themselves.
+            // That must not count as a player action.
             _owner.Closing += (_, _) => _exiting = true;
         }
 
-        // ------------------------------------------------ вопросы
+        #region Questions
 
         public async Task<bool> ConfirmAsync(ConfirmRequest request)
         {
-            await Dispatcher.Yield();          // отпустить текущий обработчик
+            await Dispatcher.Yield();          // let the current handler finish
 
             var dialog = new ConfirmationDialogView(
                 request.Title, request.Message, request.Icon,
@@ -58,7 +58,9 @@ namespace Chess.Wpf.Views
             return dialog.ShowDialog() == true ? dialog.SelectedPiece : null;
         }
 
-        // ------------------------------------------------ окна-спутники
+        #endregion
+
+        #region Companion windows
 
         public void ShowSettings(MainWindowViewModel settings, Action closedByUser) =>
             _settings.Show(
@@ -91,9 +93,11 @@ namespace Chess.Wpf.Views
                 _owner.Close();
         }
 
-        // Одно модальное окно, которое ViewModel открывает и закрывает по своей
-        // команде. Show — заявка: окно покажется, когда текущий обработчик
-        // доработает. Если Close пришёл раньше — окна не будет.
+        #endregion
+
+        // A single modal window the ViewModel opens and closes on its own
+        // command. Show is a request: the window appears when the current handler
+        // finishes. If Close comes first, there will be no window.
         private sealed class CompanionWindow
         {
             private Window? _window;
@@ -102,14 +106,14 @@ namespace Chess.Wpf.Views
             public void Show(Window owner, Func<Window> create, Action closedByUser)
             {
                 if (_wanted)
-                    return;                       // уже открыто или вот-вот откроется
+                    return;                       // already open or about to open
 
                 _wanted = true;
 
                 _ = owner.Dispatcher.InvokeAsync(() =>
                 {
                     if (!_wanted)
-                        return;                   // успели закрыть до показа
+                        return;                   // closed before it was shown
 
                     Window window = create();
                     window.Owner = owner;
@@ -119,10 +123,10 @@ namespace Chess.Wpf.Views
                         _window = null;
 
                         if (!_wanted)
-                            return;               // закрыли через Close()
+                            return;               // closed through Close()
 
                         _wanted = false;
-                        closedByUser();           // закрыл игрок
+                        closedByUser();           // closed by the player
                     };
 
                     _window = window;

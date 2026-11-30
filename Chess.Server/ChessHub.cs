@@ -41,15 +41,15 @@ namespace Chess.Server
 
             if (move is null)
             {
-                // Ход мог не пройти потому, что флаг упал между тиками ClockWatcher.
-                // Тогда сообщаем результат сразу, не дожидаясь следующего тика.
+                // The move may have failed because the flag fell between ClockWatcher ticks.
+                // Report the result right away instead of waiting for the next tick.
                 if (room.TryFinishOnTimeout() is { } timeout)
                     await Clients.Group(roomId).GameFinished(timeout);
 
                 return false;
             }
 
-            await Clients.Group(roomId).MoveApplied(move);   // одно сообщение вместо двух
+            await Clients.Group(roomId).MoveApplied(move);   // one message instead of two
             return true;
 
         }
@@ -161,7 +161,7 @@ namespace Chess.Server
                     RoomUpdated(info);
             }
 
-            // Для любого соединения, а не только для бывшего в комнате
+            // For every connection, not only one that was in a room
             await base.OnDisconnectedAsync(exception);
         }
 
@@ -191,8 +191,8 @@ namespace Chess.Server
             return true;
         }
 
-        // Сообщение получают оба игрока, включая автора: так у обоих
-        // одинаковый порядок сообщений и время сервера.
+        // Both players get the message, the author included: this way both
+        // see the same order of messages and the server time.
         public async Task<bool> SendChatMessage(string roomId, string text)
         {
             if (FindRoom(ref roomId) is not { } room)

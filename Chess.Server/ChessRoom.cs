@@ -31,15 +31,15 @@ public sealed class ChessRoom
     connectionId == BlackConnectionId ? PieceColor.Black :
     null;
 
-    // Когда гость отключился в лобби. null — гость в сети, не входил
-    // или ушёл уже после старта (тогда место за ним держится всегда).
+    // When the guest disconnected in the lobby. null: the guest is online, never joined,
+    // or left after the start (then the seat is kept for good).
     private DateTimeOffset? _blackLeftAt;
     private DateTimeOffset? _abandonedSince;
 
-    // Сколько место ушедшего из лобби гостя ждёт его возвращения.
-    // Автопереподключение клиента пробует через 0, 2, 10 и 30 с — всего около 42 с.
+    // How long a guest seat left in the lobby waits for the guest to return.
+    // Client auto-reconnect retries after 0, 2, 10 and 30 s, about 42 s in total.
     public static readonly TimeSpan GuestSeatGrace = TimeSpan.FromSeconds(45);
-    // Сколько живёт комната, в которой никого нет: лобби и комната с начатой партией
+    // How long an empty room lives: a lobby, and a room with a started game
     public static readonly TimeSpan LobbyGrace = TimeSpan.FromSeconds(90);
     public static readonly TimeSpan GameGrace = TimeSpan.FromMinutes(10);
 
@@ -71,7 +71,7 @@ public sealed class ChessRoom
             previousConnectionId = null;
             if (_closed) return null;
 
-            // Повторный вызов с того же соединения
+            // Repeated call from the same connection
             if (WhiteConnectionId == connectionId &&
                 _whiteToken is not null)
             {
@@ -84,7 +84,7 @@ public sealed class ChessRoom
                 return new(PieceColor.Black, _blackToken, true);
             }
 
-            // Восстановление существующего места
+            // Restore an existing seat
             if (!string.IsNullOrWhiteSpace(rejoinToken))
             {
                 if (rejoinToken == _whiteToken)
@@ -109,7 +109,7 @@ public sealed class ChessRoom
                 return null;
             }
 
-            // Новый игрок: только свободное место
+            // New player: free seats only
             if (_whiteToken is null)
             {
                 _whiteToken = GenerateToken();
@@ -168,7 +168,7 @@ public sealed class ChessRoom
             if (_drawOfferedBy is { } by && by != playerColor)
                 _drawOfferedBy = null;
 
-            // Мат, пат и ничьи по правилам (материал, 50 ходов, повторение)
+            // Checkmate, stalemate and draws by rule (material, 50 moves, repetition)
             GameResult? result = Game.GetResult() is { } end
                 ? FinishLocked(end)
                 : null;
@@ -233,7 +233,7 @@ public sealed class ChessRoom
         }
     }
 
-    // Суффикс Locked: вызывать только под lock (_sync), сам lock не берёт
+    // The Locked suffix: call only while holding _sync; does not take the lock itself
     private ChessRoomInfo BuildInfoLocked(string roomId) =>
         new ChessRoomInfo(
             roomId,
@@ -285,8 +285,8 @@ public sealed class ChessRoom
             {
                 BlackConnectionId = null;
 
-                // Место гостя освобождается только в лобби: после старта
-                // за ним остаются его фигуры, и вернуться он должен всегда.
+                // The guest seat is freed only in the lobby: after the start
+                // the guest's pieces stay on the board, and the guest can always come back.
                 if (_phase == GamePhase.Lobby)
                     _blackLeftAt = _time.GetUtcNow();
 
@@ -297,9 +297,9 @@ public sealed class ChessRoom
         }
     }
 
-    // Освобождает место гостя, если он ушёл из лобби и не вернулся
-    // за grace. true — место освобождено сейчас (ровно один раз),
-    // и игрокам комнаты нужно разослать RoomUpdated.
+    // Frees the guest seat if the guest left the lobby and did not return
+    // within the grace period. true: the seat was freed just now (exactly once),
+    // and the room's players need a RoomUpdated.
     public bool TryReleaseAbandonedGuest()
     {
         lock (_sync)
@@ -341,7 +341,7 @@ public sealed class ChessRoom
     {
         lock (_sync)
         {
-            // Состояние доступно только участникам комнаты
+            // Only room members can read the state
             if (connectionId != WhiteConnectionId &&
                 connectionId != BlackConnectionId)
             {
@@ -366,8 +366,8 @@ public sealed class ChessRoom
         }
     }
 
-    // Писать в чат может только игрок этой комнаты, в любой фазе:
-    // в лобби, во время партии и после неё.
+    // Only a player of this room can write to the chat, in any phase:
+    // in the lobby, during the game and after it.
     public ChatMessage? TryCreateChatMessage(string connectionId, string? text)
     {
         string trimmed = text?.Trim() ?? "";
@@ -477,13 +477,13 @@ public sealed class ChessRoom
             if (ColorOf(connectionId) is not { } offeredBy)
                 return null;
 
-            // Встречное предложение — это согласие
+            // A counter-offer counts as acceptance
             if (_rematchOfferedBy == Opposite(offeredBy))
             {
                 start = StartLocked(roomId);
                 return null;
             }
-            if (_rematchOfferedBy is not null)   // уже предложил сам
+            if (_rematchOfferedBy is not null)   // already offered by this player
                 return null;
 
             string? opponentId = offeredBy == PieceColor.White 
@@ -543,12 +543,12 @@ public sealed class ChessRoom
         }
     }
 
-    // Единый старт любой партии — и первой, и реванша.
-    // Вызывать только под lock (_sync), когда _timeSettings уже задан.
+    // The single start of any game, the first one and a rematch.
+    // Call only while holding _sync, with _timeSettings already set.
     private GameStartInfo StartLocked(string roomId)
     {
-        // Партия всегда начинается с чистого состояния:
-        // новая доска, новые часы, никаких старых результатов и предложений.
+        // A game always starts from a clean state:
+        // new board, new clocks, no old results or offers.
         Game = new ChessGame();
         _clock = new ChessRoomClock(
             _timeSettings!.Minutes, _timeSettings.IncrementSeconds ?? 0, _time);
@@ -563,7 +563,7 @@ public sealed class ChessRoom
         return new GameStartInfo(BuildInfoLocked(roomId), _gameNumber, _clock.GetSnapshot());
     }
 
-    // Единственное место, где партия заканчивается. Вызывать только под lock (_sync).
+    // The only place where a game ends. Call only while holding _sync.
     private GameResult FinishLocked(GameResult result)
     {
         _phase = GamePhase.Finished;
@@ -581,7 +581,7 @@ public sealed class ChessRoom
             if (_phase != GamePhase.Playing || _clock is null)
                 return null;
 
-            ClockSnapshot clock = _clock.GetSnapshot();   // внутри пересчитывает остаток
+            ClockSnapshot clock = _clock.GetSnapshot();   // recalculates the remaining time
 
             if (clock.WhiteMilliseconds > 0 && clock.BlackMilliseconds > 0)
                 return null;
@@ -590,7 +590,7 @@ public sealed class ChessRoom
                 ? PieceColor.White
                 : PieceColor.Black;
 
-            // Нечем поставить мат — ничья, а не победа (B2)
+            // No mating material: a draw, not a win
             return FinishLocked(Game.TimeoutResult(loser));
         }
     }

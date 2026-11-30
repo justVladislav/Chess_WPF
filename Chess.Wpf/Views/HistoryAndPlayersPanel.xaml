@@ -7,7 +7,7 @@
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
     <UserControl.Resources>
-        <!-- Десятые секунды на последних 10 секундах (D6) -->
+        <!-- Tenths of a second in the last 10 seconds -->
         <local:ClockTimeConverter x:Key="ClockTime"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <local:VisibilityToGridLengthConverter x:Key="VisibleToStars"/>
@@ -61,7 +61,7 @@
                 </StackPanel>
 
                 <Grid Grid.Row="2" Margin="0,20">
-                    <!-- История и чат делят место 3:2; без чата история занимает всё -->
+                    <!-- History and chat share the space 3:2; without the chat the history takes it all -->
                     <Grid.RowDefinitions>
                         <RowDefinition Height="3*"/>
                         <RowDefinition Height="{Binding Visibility, ElementName=ChatBox,
@@ -129,8 +129,8 @@
                     </Grid>
                 </GroupBox>
 
-                <!-- Чат онлайн-комнаты: DataContext панели — история, поэтому
-                     ChatViewModel берём у окна, как и строку статуса выше -->
+                <!-- Online room chat. The panel's DataContext is the history, so
+                     ChatViewModel comes from the window, like the status line above -->
                 <GroupBox x:Name="ChatBox"
                           Grid.Row="1"
                           Header="Chat"

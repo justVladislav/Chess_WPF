@@ -15,12 +15,12 @@ namespace Chess.Core.Models
         public ChessPiece?[,] Squares { get; } = new ChessPiece?[8, 8];
         public List<ChessMoveRecord> MoveHistory { get; } = new();
 
-        // Состояние партии читают все, а меняет только ядро (ChessGame и его правила).
-        // internal виден ещё тестам — им нужно расставлять свои позиции.
+        // Everyone reads the game state; only the core (ChessGame and its rules) changes it.
+        // internal is also visible to tests, which set up their own positions.
         internal Dictionary<PieceColor, Position> KingPositions { get; } = new();
         public Position? EnPassantTarget { get; internal set; }
         public bool IsWhiteTurn { get; internal set; } = true;
-        internal CastlingRights Castling;   // поле, а не свойство: правила меняют флаги на месте
+        internal CastlingRights Castling;   // a field, not a property: the rules change the flags in place
 
         private static readonly PieceType[] BackRank =
 {
@@ -97,7 +97,7 @@ namespace Chess.Core.Models
 
             PieceType ? capturedPieceType;
 
-            // Вид хода нужен только для записи в историю
+            // The move kind is only needed for the history record
             MoveKind kind = MoveKind.Normal;
 
             if (isEnPassant)
@@ -114,7 +114,7 @@ namespace Chess.Core.Models
             if (promotion is not null)
                 kind = MoveKind.Promotion;
 
-            // В истории ход остаётся ходом пешки, выбранная фигура — в PromotedTo
+            // The history keeps it as a pawn move; the chosen piece goes to PromotedTo
             AddMoveRecord(from,
                             to,
                             movingPiece.Type,
@@ -123,7 +123,7 @@ namespace Chess.Core.Models
                             kind,
                             promotion);
 
-            // На доску встаёт уже выбранная фигура
+            // The chosen piece is what lands on the board
             if (promotion is PieceType promotedType)
             {
                 movingPiece = new ChessPiece
@@ -133,13 +133,12 @@ namespace Chess.Core.Models
                 };
             }
 
-            // Перемещаем нашу фигуру
             Squares[to.Row, to.Column] = movingPiece;
             Squares[from.Row, from.Column] = null;
 
             UpdateKingPosition(movingPiece, to);
 
-            // Обновляем право взятия для следующего хода
+            // En passant right for the next move
             UpdateEnPassantTarget(movingPiece, from, to);
         }        
 
@@ -148,7 +147,7 @@ namespace Chess.Core.Models
             Position from,
             Position to)
         {
-            // После любого хода предыдущее право исчезает
+            // Any move cancels the previous en passant right
             EnPassantTarget = null;
 
             if (movingPiece.Type != PieceType.Pawn)

@@ -24,23 +24,23 @@ namespace Chess.Core.Models
             int direction = movingPiece.Color == PieceColor.White
                 ? -1 : 1;
 
-            // Пешка должна попасть на целевую клетку по диагонали
+            // The pawn must reach the target square diagonally
             if (target.Row != from.Row + direction ||
                 Math.Abs(target.Column - from.Column) != 1)
                 return;
 
-            // Клетка назначения должна быть пустой
+            // The target square must be empty
             if (board.Squares[target.Row, target.Column] is not null)
                 return;
 
-            // Рядом должна находиться вражеская пешка
+            // An enemy pawn must stand next to it
             if (board.Squares[from.Row, target.Column]
                 is not ChessPiece victim ||
                 victim.Type != PieceType.Pawn ||
                 victim.Color == movingPiece.Color)
                 return;
 
-            // Псевдолегальный ход: проверка безопасности короля ещё нужна
+            // Pseudo-legal move: king safety still has to be checked
             moves.Add(new(target, true));
         }
 
@@ -66,11 +66,10 @@ namespace Chess.Core.Models
 
                     int nextRow = from.Row + direction;
 
-                    // Проверка границы доски
                     if (nextRow < 0 || nextRow >= 8)
                         break;
 
-                    // 1. Движение вперёд
+                    // 1. Forward
                     if (chessBoardState.Squares[nextRow, from.Column] is null)
                     {
 
@@ -82,7 +81,7 @@ namespace Chess.Core.Models
                             new Position(nextRow, from.Column), false));
                         }    
 
-                        // Двойной ход с начальной позиции
+                        // Double step from the starting square
                         int doubleRow = from.Row + direction * 2;
 
                         if (from.Row == initialRow &&
@@ -102,7 +101,7 @@ namespace Chess.Core.Models
 
                     List<PosAndIsAttackedCell> enPassantMoves = new();
 
-                    // 2. Взятие по диагонали
+                    // 2. Diagonal capture
                     foreach (int offset in new[] { -1, 1 })
                     {
                         int col = from.Column + offset;
@@ -199,7 +198,7 @@ namespace Chess.Core.Models
                 {
                     var target = squares[row, col];
 
-                    // Свои фигуры и вражеский король — недопустимые цели
+                    // Own pieces and the enemy king are not valid targets
                     if (target?.Color == piece.Color ||
                         target?.Type == PieceType.King)
                         continue;
@@ -244,11 +243,10 @@ namespace Chess.Core.Models
                 {
                     var target = squares[row, col];
 
-                    // Нельзя попасть на свою фигуру
                     if (target?.Color == movingPiece.Color)
                         break;
 
-                    // Короля нельзя захватывать
+                    // The king cannot be captured
                     if (target?.Type == PieceType.King)
                         break;
 
@@ -265,8 +263,8 @@ namespace Chess.Core.Models
                     }
 
 
-                    // Взятие останавливает движение
-                    // Король перемещается только на 1 клетку
+                    // A capture stops the slide
+                    // The king moves one square only
                     if (target is not null || isKing)
                         break;
 

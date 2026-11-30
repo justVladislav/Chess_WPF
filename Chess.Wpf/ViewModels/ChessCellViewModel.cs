@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel; // Если используете CommunityToolkit
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using System.Windows.Media;
 using Chess.Core.Models;
 
@@ -6,15 +6,13 @@ namespace Chess.Wpf.ViewModels
 {
     public partial class ChessCellViewModel : ObservableObject
     {
-        // Координаты клетки (от 0 до 7)
+        // Square coordinates (0 to 7)
         public int Row { get; init; }
         public int Column { get; init; }
 
-        // Цвет клетки (белый/черный или светлый/темный)
         [ObservableProperty]
         private Brush? _cellColor;
 
-        // Символ шахматной фигуры (например, "♔", "♟" или строка/null, если клетка пуста)
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(PieceImagePath))]
         private ChessPiece? _piece;

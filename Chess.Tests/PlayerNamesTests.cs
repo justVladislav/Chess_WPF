@@ -3,7 +3,7 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests
 {
-    // D2: вместо зашитых «Ilya» и «Vladislav» — имена по режиму партии
+    // Player names depend on the game mode instead of hard-coded ones
     [Collection(OnlineCollection.Name)]
     public class PlayerNamesTests : OnlineGameTestBase
     {

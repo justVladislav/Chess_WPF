@@ -36,8 +36,8 @@ namespace Chess.Wpf.ViewModels
             GameResult = new GameResultViewModel();
             _connection = connection;
 
-            // Асинхронные обработчики запускаются через Run: исключение внутри
-            // попадёт в журнал и строку статуса, а не уронит приложение (D1)
+            // Async handlers run through Run: an exception inside goes
+            // to the log and the status line instead of crashing the app
             Board.ResignRequested += () => Run(OnResignRequested, "Resign");
             Board.DrawRequested += () => Run(OnDrawRequested, "Draw offer");
             GameResult.OnRevancheRequested += () => Run(ApplyRevancheRequest, "Rematch offer");
@@ -47,17 +47,17 @@ namespace Chess.Wpf.ViewModels
             Board.StatusChanged += text => Setup.StatusText = text;
             Board.SessionOutOfSync += OnSessionResumed;
 
-            // Сервис соединения сам поднимает события в потоке UI,
-            // поэтому Dispatcher в этих обработчиках не нужен.
+            // The connection service raises events on the UI thread,
+            // so these handlers need no Dispatcher.
             _connection.MoveApplied += move =>
                 Run(() => Board.ApplyServerMoveAsync(move), "Opponent move");
 
-            // После обрыва связи могли потеряться ходы, старт или конец партии
+            // After a drop, moves, a game start or a game end may have been lost
             _connection.ConnectionLost += () => Board.IsOffline = true;
 
             _connection.Reconnected += () =>
             {
-                Board.IsOffline = false;            // место в комнате снова наше
+                Board.IsOffline = false;            // the room seat is ours again
                 Run(Board.ResyncAsync, "Resync");
             };
 
@@ -67,21 +67,21 @@ namespace Chess.Wpf.ViewModels
                     ApplyGameResult(result);
             };
 
-            // Предложения соперника теперь тоже обрабатывает ViewModel
+            // Opponent offers are handled by the ViewModel too
             _connection.DrawOffered += () => Run(OnDrawOfferedAsync, "Draw answer");
             _connection.RematchOffered += () => Run(OnRematchOfferedAsync, "Rematch answer");
             _connection.NewGameOffered += () => Run(OnNewGameOfferedAsync, "New game answer");
             _connection.NewGameAccepted += ApplyNewGame;
 
-            // Обрыв, который автопереподключение не вылечило, и пропавшая комната
+            // A drop auto-reconnect could not fix, and a room that disappeared
             _connection.ConnectionClosed += () => Run(OnConnectionClosedAsync, "Reconnect");
             _connection.RoomLost += () => Run(OnRoomLostAsync, "Room closed");
 
             SubscribeSessionEvents();
         }
 
-        // Обработчик события не может вернуть Task. Задачу запускаем здесь
-        // и ловим её ошибку сами — иначе это был бы async void.
+        // An event handler cannot return a Task. Start the task here
+        // and catch its error ourselves; otherwise this would be async void.
         private void Run(Func<Task> action, string what) => _ = RunSafeAsync(action, what);
 
         private async Task RunSafeAsync(Func<Task> action, string what)
@@ -99,8 +99,8 @@ namespace Chess.Wpf.ViewModels
 
         private bool _recovering;
 
-        // Автопереподключение исчерпало попытки. Спрашиваем игрока, пока он
-        // не вернётся в комнату или не откажется.
+        // Auto-reconnect gave up. Ask the player until they
+        // get back into the room or give up.
         public async Task OnConnectionClosedAsync()
         {
             if (_recovering ||
@@ -117,22 +117,22 @@ namespace Chess.Wpf.ViewModels
                 {
                     try
                     {
-                        // Успех поднимет Reconnected → Board.ResyncAsync
+                        // Success raises Reconnected → Board.ResyncAsync
                         if (await _connection.ReconnectAsync())
                             return;
 
-                        // Сервер ответил, но комнаты у него уже нет
+                        // The server answered, but the room is gone
                         await OnRoomLostAsync();
                         return;
                     }
                     catch (Exception ex)
                     {
-                        // Сервер всё ещё недоступен — спросим снова
+                        // The server is still unreachable: ask again
                         Setup.StatusText = $"Reconnect failed: {ex.Message}";
                     }
                 }
 
-                // Токен остаётся в RoomSessionStore: Rejoin после перезапуска возможен
+                // The token stays in RoomSessionStore: Rejoin after a restart is possible
                 _dialogs.ExitApplication();
             }
             finally
@@ -141,8 +141,8 @@ namespace Chess.Wpf.ViewModels
             }
         }
 
-        // Комнаты на сервере нет: оба игрока ушли и сервер её удалил,
-        // или сервер перезапустился (снимков комнат на диске пока нет).
+        // The room is gone from the server: both players left and the server deleted it,
+        // or the server restarted (rooms are not saved to disk).
         public async Task OnRoomLostAsync()
         {
             if (Setup.SelectedMode != GameSessionMode.Online)
@@ -150,7 +150,7 @@ namespace Chess.Wpf.ViewModels
 
             _connection.ForgetRoom();
             Setup.LeaveRoom();
-            Board.FinishGame();                // остановить часы
+            Board.FinishGame();                // stop the clocks
             _dialogs.CloseGameResult();
 
             if (!await _dialogs.ConfirmAsync(ConfirmRequest.RoomLost))
@@ -159,17 +159,17 @@ namespace Chess.Wpf.ViewModels
                 return;
             }
 
-            // Во время партии подписки были сняты; -= перед += не даёт подписаться дважды
+            // Subscriptions were removed during the game; -= before += prevents a double subscription
             UnsubscribeSessionEvents();
             SubscribeSessionEvents();
             ShowSettings();
         }
 
-        // Онлайн: партию начал сервер, номер партии и часы — из его сообщения
+        // Online: the server started the game; game number and clocks come from its message
         private void OnSessionReady(GameStartInfo start) =>
             StartSession(start.Room.TimeControl!, start.GameNumber, start.Clock);
 
-        // Локально: сервера нет, поэтому нет ни номера партии, ни снимка часов
+        // Local: no server, so no game number and no clock snapshot
         private void OnSessionReadyLocal(TimeControl time) =>
             StartSession(time, gameNumber: null, clock: null);
 
@@ -189,7 +189,7 @@ namespace Chess.Wpf.ViewModels
                 gameNumber,
                 mode);
 
-            // Часы пришли вместе с GameStarted, отдельный запрос не нужен
+            // The clocks came with GameStarted, no separate request needed
             if (clock is not null)
                 Board.ApplyClockSnapshot(clock);
 
@@ -197,22 +197,22 @@ namespace Chess.Wpf.ViewModels
 
             UnsubscribeSessionEvents();
 
-            // Старт любой партии закрывает оба окна, которые могли
-            // остаться открытыми: настройки (первая партия) и
-            // результат прошлой партии (реванш).
+            // Starting any game closes both windows that may still
+            // be open: the settings (first game) and
+            // the previous game's result (rematch).
             _dialogs.CloseSettings();
             _dialogs.CloseGameResult();
         }
 
         private void OnSessionResumed(GameSnapshot snapshot)
         {
-            // Без контроля времени доску не запустить
+            // The board cannot start without a time control
             if (snapshot.TimeControl is null)
                 return;
 
             try
             {
-                // На сервере идёт партия, которой у нас на доске нет
+                // The server runs a game our board does not have
                 if (snapshot.GameNumber != Board.GameNumber)
                 {
                     Board.Start(
@@ -221,7 +221,7 @@ namespace Chess.Wpf.ViewModels
                         snapshot.GameNumber,
                         GameSessionMode.Online);
 
-                    // Позиция, история и часы — всё из одного снимка
+                    // Position, history and clocks all come from one snapshot
                     Board.RestoreSnapshot(snapshot);
 
                     ActualSessionState = GameSessionState.Playing;
@@ -231,8 +231,8 @@ namespace Chess.Wpf.ViewModels
                     _dialogs.CloseGameResult();
                 }
 
-                // Партия на сервере уже окончена, а мы об этом не знали.
-                // ApplyGameResult сам ничего не делает, если результат уже показан.
+                // The game on the server is already over and we did not know.
+                // ApplyGameResult does nothing if the result is already shown.
                 if (snapshot.Result is not null)
                    ApplyGameResult(snapshot.Result);
 
@@ -271,8 +271,7 @@ namespace Chess.Wpf.ViewModels
 
             if (Setup.SelectedMode == GameSessionMode.Local)
             {
-                // Локальная сдача: раньше победителя вычисляло окно
-                // (ветка Local в OnResignRequested)
+                // Local resignation
                 if (await _dialogs.AskWhoResignsAsync() is PieceColor resigned)
                 {
                     PieceColor winner = resigned == PieceColor.White
@@ -313,7 +312,7 @@ namespace Chess.Wpf.ViewModels
         {
             if (Setup.SelectedMode == GameSessionMode.Local)
             {
-                // Локальная ничья (ветка Local в OnDrawRequested)
+                // Local draw
                 if (await _dialogs.ConfirmAsync(ConfirmRequest.DrawOffer))
                     ApplyGameResult(new GameResult(null, GameEndReason.DrawAgreement));
 
@@ -349,7 +348,7 @@ namespace Chess.Wpf.ViewModels
                 ActualSessionState != GameSessionState.Playing)
                 return;         
 
-            // Заголовок и причина (мат, сдача, время, пат, соглашение)
+            // Title and reason (checkmate, resignation, time, stalemate, agreement)
             GameResult.Apply(result);
 
             ActualSessionState = GameSessionState.Finished;
@@ -390,13 +389,13 @@ namespace Chess.Wpf.ViewModels
                 }
             }
         }
-        // «Новая партия» из окна результата. Локально — сразу обратно к настройкам.
-        // Онлайн — предложение сопернику; настройки откроются по NewGameAccepted.
+        // "New game" from the result window. Locally: straight back to the settings.
+        // Online: an offer to the opponent; the settings open on NewGameAccepted.
         private async Task ApplyNewGameRequest()
         {
             if (Setup.SelectedMode == GameSessionMode.Local)
             {
-                // Сначала убрать результат, чтобы настройки не открылись поверх него
+                // Remove the result first so the settings do not open on top of it
                 _dialogs.CloseGameResult();
                 ShowSettings();
             }
@@ -510,12 +509,12 @@ namespace Chess.Wpf.ViewModels
             }
         }
 
-        // Ничью предложил соперник по сети
+        // The opponent offered a draw over the network
         private async Task OnDrawOfferedAsync()
         {
             bool accepted = await _dialogs.ConfirmAsync(ConfirmRequest.DrawOffer);
 
-            // Пока окно было открыто, партия могла закончиться: время, сдача
+            // While the dialog was open the game may have ended: time, resignation
             if (ActualSessionState != GameSessionState.Playing)
                 return;
 
@@ -525,13 +524,13 @@ namespace Chess.Wpf.ViewModels
                 await DeclineDrawAsync();
         }
 
-        // Реванш предложил соперник по сети
+        // The opponent offered a rematch over the network
         private async Task OnRematchOfferedAsync()
         {
             bool accepted = await _dialogs.ConfirmAsync(ConfirmRequest.RematchOffer);
 
             if (ActualSessionState != GameSessionState.Finished)
-                return;                         // реванш уже начался или сессия сменилась
+                return;                         // the rematch already started or the session changed
 
             if (accepted)
                 await ApplyRematchAsync();
@@ -539,7 +538,7 @@ namespace Chess.Wpf.ViewModels
                 await DeclineRematchAsync();
         }
 
-        // Настройки: при загрузке окна и по «Новой партии» (ApplyNewGameRequest)
+        // Settings: when the window loads and on "New game" (ApplyNewGameRequest)
         public void ShowSettings()
         {
             ActualSessionState = GameSessionState.Setup;
@@ -548,7 +547,7 @@ namespace Chess.Wpf.ViewModels
 
         private void OnSettingsClosedByUser()
         {
-            // Настройки закрыли, так и не начав партию, — выходим
+            // The settings were closed without starting a game: exit
             if (ActualSessionState == GameSessionState.Setup)
                 _dialogs.ExitApplication();
         }
@@ -559,7 +558,7 @@ namespace Chess.Wpf.ViewModels
             bool accepted = await _dialogs.ConfirmAsync(ConfirmRequest.NewGameOffer);
 
             if (ActualSessionState != GameSessionState.Finished)
-                return;                         // реванш уже начался или сессия сменилась
+                return;                         // the rematch already started or the session changed
             try
             {
                 var roomId = Setup.RoomId;
@@ -590,7 +589,7 @@ namespace Chess.Wpf.ViewModels
 
         }
 
-        // Сервер вернул комнату в лобби (RoomUpdated пришёл перед этим сообщением)
+        // The server returned the room to the lobby (RoomUpdated arrived before this message)
         private void ApplyNewGame()
         {
             _dialogs.CloseGameResult();

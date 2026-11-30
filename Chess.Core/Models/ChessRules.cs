@@ -22,8 +22,8 @@ namespace Chess.Core.Models
             board.IsWhiteTurn = !board.IsWhiteTurn;
         }
 
-        // Единая проверка короткой и длинной рокировки для обоих цветов.
-        // attackMap должна быть построена именно для board.Squares.
+        // One check for short and long castling, for both colors.
+        // attackMap must be built for board.Squares.
         private bool CanCastle(
             ChessBoardState chessBoard,
             PieceColor color,
@@ -56,7 +56,7 @@ namespace Chess.Core.Models
                 rook.Type != PieceType.Rook || rook.Color != color)
                 return false;
 
-            // Между королём и ладьёй не должно быть фигур.
+            // No pieces between the king and the rook.
             int[] emptyColumns = kingSide ? new[] { 5, 6 } : new[] { 1, 2, 3 };
             foreach (int col in emptyColumns)
             {
@@ -64,12 +64,12 @@ namespace Chess.Core.Models
                     return false;
             }
 
-            // Король не должен быть под шахом до рокировки.
+            // The king must not be in check before castling.
             if (attackMap.IsAttacked(new Position(row, 4), enemyColor))
                 return false;
 
-            // Проверяем только поля, через которые проходит и на которых
-            // останавливается король. b1/b8 не обязаны быть безопасными.
+            // Only the squares the king passes and lands on must be safe.
+            // b1/b8 do not have to be.
             int[] kingColumns = kingSide ? new[] { 5, 6 } : new[] { 3, 2 };
             foreach (int col in kingColumns)
             {
@@ -80,7 +80,7 @@ namespace Chess.Core.Models
             return true;
         }
 
-        // Добавляем только конечные поля короля: g1/c1 или g8/c8.
+        // Only the king's destination squares: g1/c1 or g8/c8.
         public void AddCastlingMoves(
             ChessBoardState chessBoard,
             PieceColor color,
@@ -96,7 +96,7 @@ namespace Chess.Core.Models
                 castleMoves.Add(new(new Position(row, 2), false));
         }
 
-        // Единая операция выполнения рокировки.
+        // Performs castling.
         public bool ProceedCastling(
             ChessBoardState chessBoard,
             Position start,
@@ -112,7 +112,7 @@ namespace Chess.Core.Models
             PieceColor color = row == 7 ? PieceColor.White : PieceColor.Black;
             bool kingSide = end.Column == 6;
 
-            // Проверяем очередность хода и что на e1/e8 действительно король.
+            // Check the turn and that e1/e8 really holds the king.
             if (chessBoard.Squares[row, 4] is not ChessPiece king ||
                 king.Type != PieceType.King || king.Color != color ||
                 !MayPieceMove(king, chessBoard))
@@ -126,7 +126,7 @@ namespace Chess.Core.Models
             int rookTo = kingSide ? 5 : 3;
             ChessPiece rook = chessBoard.Squares[row, rookFrom]!;
 
-            // Только после всех проверок изменяем игровое состояние.
+            // Change the game state only after all checks.
             chessBoard.Squares[row, 4] = null;
             chessBoard.Squares[row, rookFrom] = null;
             chessBoard.Squares[row, end.Column] = king;
@@ -140,15 +140,15 @@ namespace Chess.Core.Models
             chessBoard.KingPositions[color] = end;
             _chessAttackMap.FillTheMaps(chessBoard.Squares);
 
-            // В старом TryMove после успешной рокировки был ранний return.
-            // Поэтому ход передаём сопернику здесь. Не переключай его второй раз.
+            // Castling hands the move to the opponent here.
+            // Do not switch it a second time.
             UpdateWhoHasMove(chessBoard);
             return true;
         }
 
-        // Если ладья была взята на её исходной клетке,
-        // соответствующее право рокировки теряется навсегда.
-        // Вызывать ДО замены фигуры на целевой клетке.
+        // If a rook is captured on its original square,
+        // the matching castling right is lost for good.
+        // Call BEFORE replacing the piece on the target square.
         public void RegisterCapturedRook(ChessPiece? capturedPiece, Position at, ChessBoardState chessBoard)
         {
             if (capturedPiece is not { Type: PieceType.Rook })

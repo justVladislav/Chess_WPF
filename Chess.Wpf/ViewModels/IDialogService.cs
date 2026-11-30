@@ -2,7 +2,7 @@
 
 namespace Chess.Wpf.ViewModels
 {
-    // Что показать в окне подтверждения. Тексты решает ViewModel, окно их только рисует.
+    // What to show in a confirmation dialog. The ViewModel decides the texts, the window only draws them.
     public sealed record ConfirmRequest(
         string Title,
         string Message,
@@ -31,7 +31,7 @@ namespace Chess.Wpf.ViewModels
             "✓ Accept",
             "Decline");
 
-        // Автопереподключение исчерпало попытки (A5)
+        // Auto-reconnect gave up
         public static ConfirmRequest ConnectionClosed { get; } = new(
             "CONNECTION LOST",
             "Connection to the server was lost.\nRejoin the room?",
@@ -39,7 +39,7 @@ namespace Chess.Wpf.ViewModels
             "⟳ Rejoin",
             "Exit Game");
 
-        // Связь вернулась, а комнаты на сервере уже нет
+        // The connection is back, but the room is gone from the server
         public static ConfirmRequest RoomLost { get; } = new(
             "ROOM CLOSED",
             "The room is no longer available:\nboth players left it, or the server was restarted.",
@@ -49,20 +49,24 @@ namespace Chess.Wpf.ViewModels
 
     }
 
-    // Всё, что ViewModel нужно от окон. Здесь нет ни одного типа WPF.
+    // Everything the ViewModel needs from windows. No WPF types here.
     public interface IDialogService
     {
-        // ---- Вопросы: ViewModel ждёт ответ и продолжает с ним ----
-        Task<bool> ConfirmAsync(ConfirmRequest request);       // true — согласился
-        Task<PieceColor?> AskWhoResignsAsync();                // null — закрыли без выбора
+        #region Questions: the ViewModel awaits the answer and continues with it
+        Task<bool> ConfirmAsync(ConfirmRequest request);       // true: accepted
+        Task<PieceColor?> AskWhoResignsAsync();                // null: closed without a choice
         Task<PieceType?> ChoosePromotionAsync(PieceColor color);
 
-        // ---- Окна-спутники: открылись и живут, пока ViewModel работает ----
-        // closedByUser вызывается, только если окно закрыл игрок
+        #endregion
+
+        #region Companion windows: stay open while the ViewModel works
+        // closedByUser is called only if the player closed the window
         void ShowSettings(MainWindowViewModel settings, Action closedByUser);
         void CloseSettings();
         void ShowGameResult(GameResultViewModel result);
         void CloseGameResult();
         void ExitApplication();
+
+        #endregion
     }
 }

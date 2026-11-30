@@ -6,7 +6,7 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests
 {
-    // Чат комнаты: кто может писать, что сервер пропускает
+    // Room chat: who can write, what the server lets through
     public class ChessRoomChatTests
     {
         private const string White = "client-white";
@@ -81,7 +81,7 @@ namespace Chess.Tests
         }
     }
 
-    // Хаб пересылает сообщение обоим игрокам комнаты, включая автора
+    // The hub forwards a message to both players of the room, the author included
     public class ChessHubChatTests
     {
         private const string White = "conn-white";
@@ -138,7 +138,7 @@ namespace Chess.Tests
         }
     }
 
-    // Чат через настоящий сервер и две MainWindowViewModel без окон
+    // Chat through a real server and two MainWindowViewModels without windows
     [Collection(OnlineCollection.Name)]
     public class ChatViewModelTests : IDisposable
     {
@@ -207,7 +207,7 @@ namespace Chess.Tests
 
                 await _ui.WaitUntilAsync(
                     () => white.Chat.Messages.Count == 1 && black.Chat.Messages.Count == 1,
-                    "сообщение дошло до обоих игроков");
+                    "message reached both players");
 
                 ChatLine mine = white.Chat.Messages[0];
                 ChatLine theirs = black.Chat.Messages[0];
@@ -225,12 +225,12 @@ namespace Chess.Tests
 
                 player.Chat.Draft = "hello";
 
-                Assert.False(player.Chat.IsAvailable);         // локальный режим
+                Assert.False(player.Chat.IsAvailable);         // local mode
                 Assert.False(player.Chat.SendCommand.CanExecute(null));
 
                 player.Setup.SelectedMode = GameSessionMode.Online;
 
-                Assert.False(player.Chat.IsAvailable);         // онлайн, но комнаты нет
+                Assert.False(player.Chat.IsAvailable);         // online, but no room
                 Assert.False(player.Chat.SendCommand.CanExecute(null));
 
                 return Task.CompletedTask;
@@ -250,7 +250,7 @@ namespace Chess.Tests
 
                 await _ui.WaitUntilAsync(
                     () => white.Chat.Messages.Count == 1,
-                    "сообщение дошло до белых");
+                    "message reached White");
 
                 white.Setup.LeaveRoom();
 

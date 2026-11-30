@@ -29,16 +29,16 @@ namespace Chess.Tests
 
             Assert.True(CanCaslte);
 
-            // Исходные позиции теперь пустые
+            // The original squares are empty now
             Assert.Null(chessBoard.Squares[7, 4]);
             Assert.Null(chessBoard.Squares[7, 7]);
 
-            // Король переместился на g1
+            // The king moved to g1
             Assert.Equal(
                 PieceType.King,
                 chessBoard.Squares[7, 6]?.Type);
 
-            // Ладья переместилась на f1
+            // The rook moved to f1
             Assert.Equal(
                 PieceType.Rook,
                 chessBoard.Squares[7, 5]?.Type);
@@ -79,16 +79,16 @@ namespace Chess.Tests
 
             Assert.False(CanCaslte);
 
-            // Исходные позиции теперь пустые
+            // The original squares are empty now
             Assert.Null(chessBoard.Squares[0, 2]);
             Assert.Null(chessBoard.Squares[0, 3]);
 
-            // Король переместился на g1
+            // The king moved to g1
             //Assert.Equal(
             //    PieceType.King,
             //    chessBoard.Squares[0, 2]?.Type);
 
-            //// Ладья переместилась на f1
+            //// The rook moved to f1
             //Assert.Equal(
             //    PieceType.Rook,
             //    chessBoard.Squares[0, 3]?.Type);

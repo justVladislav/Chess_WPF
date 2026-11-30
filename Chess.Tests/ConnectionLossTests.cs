@@ -5,9 +5,9 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests
 {
-    // A5: окончательный обрыв связи. Ждать, пока автопереподключение
-    // исчерпает попытки (0, 2, 10, 30 с), тест не может: соединение
-    // закрываем сами и вызываем тот же обработчик, что и ConnectionClosed.
+    // Final connection loss. The test cannot wait until auto-reconnect
+    // runs out of retries (0, 2, 10, 30 s): it closes the connection
+    // itself and calls the same handler as ConnectionClosed.
     [Collection(OnlineCollection.Name)]
     public class ConnectionLossTests : OnlineGameTestBase
     {
@@ -20,7 +20,7 @@ namespace Chess.Tests
                 var (white, black) = await StartGameAsync();
                 string roomId = white.Vm.Setup.RoomId!;
 
-                // Белые без связи; GameFinished о сдаче чёрных до них не дойдёт
+                // White is offline; GameFinished about Black's resignation will not reach them
                 await white.Connection.DisconnectAsync();
                 Assert.True(await black.Connection.TryResignAsync(roomId));
 
@@ -28,12 +28,12 @@ namespace Chess.Tests
 
                 Assert.Equal([ConfirmRequest.ConnectionClosed], white.Dialogs.Confirms);
 
-                // Reconnected → ResyncAsync → снимок с результатом
+                // Reconnected → ResyncAsync → snapshot with the result
                 await Ui.WaitUntilAsync(
                     () => white.Vm.ActualSessionState == GameSessionState.Finished,
-                    "белые узнали о сдаче из снимка после Rejoin");
+                    "White learned about the resignation from the snapshot after Rejoin");
 
-                Assert.False(white.Vm.Board.IsOffline);     // Reconnected снял блокировку
+                Assert.False(white.Vm.Board.IsOffline);     // Reconnected cleared the offline state
                 Assert.Equal("White Player Wins", white.Vm.GameResult.WinnerTitle);
                 Assert.Equal(roomId, white.Connection.CurrentRoomId);
             });
@@ -46,7 +46,7 @@ namespace Chess.Tests
                 ChessBoardViewModel board = white.Vm.Board;
                 ChessCellViewModel e2 = board.ChessBoardCells.Single(c => c.Row == 6 && c.Column == 4);
 
-                board.IsOffline = true;                  // так делает ConnectionLost
+                board.IsOffline = true;                  // as ConnectionLost does
                 await board.SelectCellCommand.ExecuteAsync(e2);
                 Assert.False(e2.IsSelected);
 
@@ -81,7 +81,7 @@ namespace Chess.Tests
                 Assert.NotNull(RoomSessionStore.Load(roomId, PieceColor.White));
 
                 await white.Connection.DisconnectAsync();
-                Server.Rooms.DeleteRoom(roomId);        // так делает ClockWatcher
+                Server.Rooms.DeleteRoom(roomId);        // as ClockWatcher does
 
                 await white.Vm.OnConnectionClosedAsync();
 
@@ -93,9 +93,9 @@ namespace Chess.Tests
                 Assert.Equal(GameSessionState.Setup, white.Vm.ActualSessionState);
                 Assert.Null(white.Connection.CurrentRoomId);
                 Assert.Null(white.Vm.Setup.RoomId);
-                Assert.Null(RoomSessionStore.Load(roomId, PieceColor.White));   // токен мёртвой комнаты удалён
+                Assert.Null(RoomSessionStore.Load(roomId, PieceColor.White));   // the dead room's token is deleted
 
-                // Настройки снова рабочие: можно создать новую комнату
+                // The settings work again: a new room can be created
                 await white.Vm.Setup.CreateRoomCommand.ExecuteAsync(null);
                 Assert.NotNull(white.Vm.Setup.RoomId);
                 Assert.NotEqual(roomId, white.Vm.Setup.RoomId);

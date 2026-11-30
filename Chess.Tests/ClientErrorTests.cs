@@ -4,14 +4,14 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests
 {
-    // Пакет D: ошибки клиента не роняют приложение и видны игроку.
+    // Client errors do not crash the app and are visible to the player.
     [Collection(OnlineCollection.Name)]
     public class ClientErrorTests : OnlineGameTestBase
     {
         public ClientErrorTests(ChessServerFixture server) : base(server) { }
 
-        // D1: обработчик события сервера упал. Раньше это был async void —
-        // исключение ушло бы в Dispatcher и закрыло приложение.
+        // A handler of a server event failed. It used to be async void,
+        // so the exception would reach the Dispatcher and close the app.
         [Fact]
         public Task FailingHandler_ShowsStatus_InsteadOfCrash() =>
             OnUiAsync(async () =>
@@ -22,18 +22,18 @@ namespace Chess.Tests
 
                 Assert.True(await black.Connection.TryDrawAsync(white.Vm.Setup.RoomId!));
 
-                // UiThread провалит ожидание, если исключение всё-таки дошло до Dispatcher
+                // UiThread fails the wait if the exception did reach the Dispatcher
                 await Ui.WaitUntilAsync(
                     () => white.Vm.Setup.StatusText == "Draw answer failed: dialog broke",
-                    "ошибка обработчика видна в строке статуса");
+                    "the handler error is shown in the status line");
 
                 Assert.Equal([ConfirmRequest.DrawOffer], white.Dialogs.Confirms);
             });
 
-        // D4: ход игрока не прошёл — раньше об этом знал только Debug
+        // The player's move did not go through: it used to be visible only in Debug output
         [Theory]
-        [InlineData(false, 3, "Move rejected by server")]   // e2–e5: сервер не принимает
-        [InlineData(true, 4, "Move not sent: ")]            // e2–e4 без связи
+        [InlineData(false, 3, "Move rejected by server")]   // e2–e5: the server rejects it
+        [InlineData(true, 4, "Move not sent: ")]            // e2–e4 without a connection
         public Task OwnMoveFailure_IsShownInStatus(bool disconnect, int toRow, string expected) =>
             OnUiAsync(async () =>
             {
@@ -46,7 +46,7 @@ namespace Chess.Tests
                 await board.MovePieceCommand.ExecuteAsync(new MoveRequest(Cell(board, 6, 4), Cell(board, toRow, 4)));
 
                 Assert.StartsWith(expected, white.Vm.Setup.StatusText);
-                Assert.Equal(PieceType.Pawn, Cell(board, 6, 4).Piece?.Type);   // доска не сдвинулась
+                Assert.Equal(PieceType.Pawn, Cell(board, 6, 4).Piece?.Type);   // the board did not change
             });
 
         private static ChessCellViewModel Cell(ChessBoardViewModel board, int row, int column) =>

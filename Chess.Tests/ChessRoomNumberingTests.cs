@@ -3,10 +3,10 @@ using Chess.Server;
 
 namespace Chess.Tests
 {
-    // Шаг 3: номера в сообщениях. Клиент находит пропуск по правилу
-    // «номер полухода = число ходов на моей доске + 1» и при расхождении
-    // берёт снимок. Эти тесты проверяют, что комната выдаёт номера,
-    // на которые такое правило может опираться.
+    // Numbers in messages. The client detects a gap with the rule
+    // "half-move number = moves on my board + 1" and on a mismatch
+    // takes a snapshot. These tests check that the room hands out numbers
+    // this rule can rely on.
     public class ChessRoomNumberingTests
     {
         private const string White = "client-white";
@@ -39,11 +39,11 @@ namespace Chess.Tests
 
             Assert.Equal(1, room.TryMakeMove(White, E2, E4)?.Ply);
 
-            // Отклонённые ходы: не по правилам и не в свою очередь
+            // Rejected moves: illegal and out of turn
             Assert.Null(room.TryMakeMove(Black, E7, new Position(4, 4)));
             Assert.Null(room.TryMakeMove(White, D2, D4));
 
-            // Следующий принятый ход получает следующий номер без пропусков
+            // The next accepted move gets the next number without gaps
             Assert.Equal(2, room.TryMakeMove(Black, E7, E5)?.Ply);
         }
 
@@ -67,8 +67,8 @@ namespace Chess.Tests
                 Assert.NotNull(applied);
                 Assert.NotNull(snapshot);
 
-                // На этом равенстве держится восстановление клиента:
-                // после RestoreSnapshot его счётчик ходов совпадает с Ply сервера.
+                // Client recovery relies on this equality:
+                // after RestoreSnapshot its move counter matches the server's Ply.
                 Assert.Equal(snapshot.Moves.Length, applied.Ply);
                 Assert.Equal(snapshot.GameNumber, applied.GameNumber);
             }
@@ -104,7 +104,7 @@ namespace Chess.Tests
             Assert.NotNull(room.TryMakeMove(White, E2, E4));
             Assert.NotNull(room.TryResign(Black));
 
-            // Между партиями снимок относится к оконченной партии
+            // Between games the snapshot belongs to the finished game
             GameSnapshot? finished = room.TryGetSnapshot(White, RoomId);
             Assert.NotNull(finished);
             Assert.Equal(1, finished.GameNumber);

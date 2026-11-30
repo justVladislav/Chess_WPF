@@ -1,6 +1,6 @@
 ﻿namespace Chess.Core.Models
 {
-    // Контроль времени партии: его выбирает хост, по нему идут часы
+    // Game time control: chosen by the host, drives the clocks
     public enum GameMode
     {
         Bullet,
@@ -9,13 +9,12 @@
         Normal
     }
 
-    // int? позволяет передавать null, а = null задает значение по умолчанию
-    public class TimeControl // или record
+    public class TimeControl
     {
         public int Minutes { get; set; }
         public int ? IncrementSeconds { get; set; }
 
-        // Нужен конструктор без параметров для десериализатора (если это class)
+        // Parameterless constructor for the deserializer
         public TimeControl() { }
 
         public TimeControl(int minutes, int ? incrementSeconds)

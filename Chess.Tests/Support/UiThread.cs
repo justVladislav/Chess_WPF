@@ -5,13 +5,13 @@ using Xunit.Sdk;
 
 namespace Chess.Tests.Support
 {
-    // Поток UI для тестов клиента: отдельный STA-поток с настоящим Dispatcher,
-    // как в приложении. Нужен по трём причинам:
-    //  - ChessConnectionService запоминает SynchronizationContext потока,
-    //    в котором создан, и поднимает события через него;
-    //  - продолжения после await во ViewModel должны возвращаться в тот же поток;
-    //  - часы на доске работают от DispatcherTimer.
-    // Окон и Application при этом нет.
+    // UI thread for client tests: a separate STA thread with a real Dispatcher,
+    // as in the app. Needed for three reasons:
+    //  - ChessConnectionService captures the SynchronizationContext of the thread
+    //    it was created on and raises events through it;
+    //  - continuations after await in ViewModels must return to the same thread;
+    //  - the board clocks run on a DispatcherTimer.
+    // There are no windows and no Application.
     public sealed class UiThread : IDisposable
     {
         private readonly Thread _thread;
@@ -30,9 +30,9 @@ namespace Chess.Tests.Support
                 SynchronizationContext.SetSynchronizationContext(
                     new DispatcherSynchronizationContext(dispatcher));
 
-                // Исключение в обработчике события (например, внутри подписчика
-                // на RoomUpdated) не должно ронять процесс тестов. Запоминаем его,
-                // а WaitUntilAsync потом провалит тест с понятным текстом.
+                // An exception in an event handler (for example, inside a RoomUpdated
+                // subscriber) must not crash the test process. Store it,
+                // and WaitUntilAsync then fails the test with a clear message.
                 dispatcher.UnhandledException += (_, e) =>
                 {
                     _handlerErrors.Enqueue(e.Exception);
@@ -55,12 +55,12 @@ namespace Chess.Tests.Support
 
         public int ThreadId => _thread.ManagedThreadId;
 
-        // Выполнить тело теста целиком в потоке UI.
+        // Run the whole test body on the UI thread.
         public Task RunAsync(Func<Task> body) =>
             _dispatcher.InvokeAsync(body).Task.Unwrap();
 
-        // Ждать выполнения условия. Вызывать только изнутри RunAsync:
-        // условие проверяется в потоке UI, между обработкой событий.
+        // Wait for a condition. Call only from inside RunAsync:
+        // the condition is checked on the UI thread, between event handling.
         public async Task WaitUntilAsync(
             Func<bool> condition,
             string what,
@@ -76,13 +76,13 @@ namespace Chess.Tests.Support
                     return;
 
                 if (stopwatch.ElapsedMilliseconds > timeoutMilliseconds)
-                    throw new XunitException($"Не дождались: {what}");
+                    throw new XunitException($"Condition not met in time: {what}");
 
                 await Task.Delay(10);
             }
         }
 
-        // Дать событиям время дойти, когда проверяется, что НИЧЕГО не изменилось.
+        // Give events time to arrive when checking that NOTHING changed.
         public async Task SettleAsync(int milliseconds = 150)
         {
             await Task.Delay(milliseconds);
@@ -94,7 +94,7 @@ namespace Chess.Tests.Support
             if (_handlerErrors.TryPeek(out Exception? error))
             {
                 throw new XunitException(
-                    "Обработчик события упал в потоке UI: " + error);
+                    "An event handler failed on the UI thread: " + error);
             }
         }
 

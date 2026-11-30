@@ -4,9 +4,9 @@ using Chess.Tests.Support;
 
 namespace Chess.Tests
 {
-    // A2 из remain_to_do: место гостя держится по токену. Если гость ушёл
-    // из лобби и не вернулся за grace, место освобождается — один раз,
-    // и только в лобби. Время идёт по ManualTimeProvider, ждать не нужно.
+    // The guest seat is held by a token. If the guest left
+    // the lobby and did not return within the grace period, the seat is freed, once,
+    // and only in the lobby. Time runs on ManualTimeProvider, no waiting.
     public class ChessRoomGuestSeatTests
     {
         private const string White = "client-white";
@@ -62,7 +62,7 @@ namespace Chess.Tests
             Assert.Equal(PieceColor.Black, third.Color);
             Assert.False(third.Resumed);
 
-            // Новый гость — полноценный участник
+            // The new guest is a full participant
             Assert.NotNull(_room.TryStartGame(White, RoomId));
         }
 
@@ -74,7 +74,7 @@ namespace Chess.Tests
 
             Assert.True(_room.TryReleaseAbandonedGuest());
 
-            // ClockWatcher вызывает метод каждые 250 мс: повторной рассылки быть не должно
+            // ClockWatcher calls the method every 250 ms: there must be no second broadcast
             _time.Advance(TimeSpan.FromMinutes(5));
             Assert.False(_room.TryReleaseAbandonedGuest());
         }
@@ -114,7 +114,7 @@ namespace Chess.Tests
             _room.MarkDisconnected(BlackAgain);
             _time.Advance(TimeSpan.FromSeconds(10));
 
-            // С первого ухода прошло больше grace, со второго — нет
+            // More than the grace period passed since the first leave, not since the second
             Assert.False(_room.TryReleaseAbandonedGuest());
 
             _time.Advance(Grace);
@@ -171,7 +171,7 @@ namespace Chess.Tests
             Assert.False(_room.TryReleaseAbandonedGuest());
             Assert.True(_room.GetInfo(RoomId).HasBlack);
 
-            // Посторонний с кодом комнаты не займёт место чёрных
+            // An outsider with the room code cannot take Black's seat
             Assert.Null(_room.TryJoin(Third, null, out _));
 
             RoomJoinResult? back = _room.TryJoin(BlackAgain, _blackToken, out _);

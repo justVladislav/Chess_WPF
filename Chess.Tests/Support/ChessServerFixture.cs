@@ -7,16 +7,16 @@ using Microsoft.Extensions.Logging;
 
 namespace Chess.Tests.Support
 {
-    // Настоящий Chess.Server внутри процесса тестов: Kestrel на свободном
-    // порту 127.0.0.1, тот же хаб и тот же ChessRoomManager, что в Program.cs.
-    // Через него проходят сквозные тесты «сервер — SignalR — клиент».
+    // A real Chess.Server inside the test process: Kestrel on a free
+    // 127.0.0.1 port, the same hub and ChessRoomManager as in Program.cs.
+    // The end-to-end "server – SignalR – client" tests go through it.
     public sealed class ChessServerFixture : IAsyncLifetime
     {
         private WebApplication? _app;
 
         public string HubUrl { get; private set; } = string.Empty;
 
-        // Комнаты сервера: тест может удалить комнату, как это делает ClockWatcher
+        // Server rooms: a test can delete a room, as ClockWatcher does
         public ChessRoomManager Rooms =>
             _app!.Services.GetRequiredService<ChessRoomManager>();
 
@@ -26,18 +26,18 @@ namespace Chess.Tests.Support
 
             builder.Logging.ClearProviders();
 
-            // В папке тестов лежит appsettings.json — серверный (Kestrel:Endpoints
-            // на 0.0.0.0:7001) или клиентский, смотря какой скопировался последним.
-            // Endpoints из конфигурации перекрывают UseUrls, поэтому тестовый сервер
-            // конфигурацию из файлов не читает вовсе. Пустой источник в памяти
-            // нужен, чтобы UseUrls было куда записать адрес.
+            // The test folder holds an appsettings.json: the server one (Kestrel:Endpoints
+            // on 0.0.0.0:7001) or the client one, whichever was copied last.
+            // Endpoints from configuration override UseUrls, so the test server
+            // does not read configuration files at all. The empty in-memory source
+            // gives UseUrls a place to write the address.
             builder.Configuration.Sources.Clear();
             builder.Configuration.AddInMemoryCollection();
 
-            // Порт 0 — система сама выдаст свободный. Обычный http: сертификат не нужен.
+            // Port 0: the OS picks a free one. Plain http, no certificate needed.
             builder.WebHost.UseUrls("http://127.0.0.1:0");
 
-            // Те же регистрации, что в Chess.Server/Program.cs
+            // The same registrations as in Chess.Server/Program.cs
             builder.Services.AddSignalR();
             builder.Services.AddSingleton<ChessRoomManager>();
 
@@ -59,11 +59,11 @@ namespace Chess.Tests.Support
         }
     }
 
-    // Все сквозные тесты — в одной коллекции: сервер поднимается один раз,
-    // а сами тесты идут по очереди, а не параллельно.
+    // All end-to-end tests are in one collection: the server starts once,
+    // and the tests run one after another, not in parallel.
     [CollectionDefinition(Name)]
     public sealed class OnlineCollection : ICollectionFixture<ChessServerFixture>
     {
-        public const string Name = "Online: настоящий сервер в процессе тестов";
+        public const string Name = "Online: real server inside the test process";
     }
 }

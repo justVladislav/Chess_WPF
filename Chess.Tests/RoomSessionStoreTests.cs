@@ -3,8 +3,8 @@ using Chess.Wpf.Services;
 
 namespace Chess.Tests
 {
-    // D5: файлы сессий в %LOCALAPPDATA%\ChessWpf\Sessions.
-    // Номера комнат случайные, каждый тест убирает за собой.
+    // Session files in %LOCALAPPDATA%\ChessWpf\Sessions.
+    // Room IDs are random, every test cleans up after itself.
     public class RoomSessionStoreTests
     {
         private static string NewRoomId() =>

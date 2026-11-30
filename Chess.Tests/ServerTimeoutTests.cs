@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Chess.Tests
 {
-    // B1: окончание партии по времени на сервере.
-    // Часы комнаты идут по ManualTimeProvider — минуту ждать не нужно.
+    // A game ending on time on the server.
+    // The room clock runs on ManualTimeProvider, no need to wait a minute.
     public class ServerTimeoutTests
     {
         private const string White = "client-white";
@@ -23,7 +23,7 @@ namespace Chess.Tests
 
         private readonly ManualTimeProvider _time = new();
 
-        // Партия 1+0 началась, ходят белые
+        // A 1+0 game started, White to move
         private ChessRoom StartGame()
         {
             var room = new ChessRoom(_time);
@@ -48,7 +48,7 @@ namespace Chess.Tests
             GameResult? result = room.TryFinishOnTimeout();
 
             Assert.Equal(new GameResult(PieceColor.Black, GameEndReason.Timeout), result);
-            Assert.Null(room.TryFinishOnTimeout());       // партия уже окончена
+            Assert.Null(room.TryFinishOnTimeout());       // the game is already over
         }
 
         [Fact]
@@ -59,7 +59,7 @@ namespace Chess.Tests
             _time.Advance(TimeSpan.FromSeconds(10));
             Assert.NotNull(room.TryMakeMove(White, E2, E4, null));
 
-            // Часы белых стоят: у них ещё 50 с, падает флаг чёрных
+            // White's clock is stopped with 50 s left; Black's flag falls
             _time.Advance(OneMinute);
 
             Assert.Equal(
@@ -75,7 +75,7 @@ namespace Chess.Tests
 
             _time.Advance(OneMinute);
 
-            // ClockWatcher ещё не прошёл по комнате, но ход уже не принимается
+            // ClockWatcher has not swept the room yet, but the move is already refused
             Assert.Null(room.TryMakeMove(Black, E7, E5, null));
             Assert.Equal(
                 new GameResult(PieceColor.White, GameEndReason.Timeout),
@@ -91,12 +91,12 @@ namespace Chess.Tests
 
             _time.Advance(OneMinute);
             await watcher.SweepAsync();
-            await watcher.SweepAsync();                  // следующий тик ничего не шлёт
+            await watcher.SweepAsync();                  // the next tick sends nothing
 
             AssertGameFinishedOnce(env);
         }
 
-        // B3: ход пришёл после падения флага, но раньше тика ClockWatcher
+        // A move arrived after the flag fell, but before the ClockWatcher tick
         [Fact]
         public async Task MoveAfterFlag_HubSendsGameFinishedAtOnce()
         {
@@ -107,10 +107,10 @@ namespace Chess.Tests
             _time.Advance(OneMinute);
 
             Assert.False(await env.HubFor(White).MakeMove(roomId, E2, E4));
-            AssertGameFinishedOnce(env);                 // не дожидаясь ClockWatcher
+            AssertGameFinishedOnce(env);                 // without waiting for ClockWatcher
 
             await watcher.SweepAsync();
-            AssertGameFinishedOnce(env);                 // и тик его не повторяет
+            AssertGameFinishedOnce(env);                 // and its tick does not repeat it
         }
 
         private static async Task<string> StartGameViaHubAsync(FakeHubEnvironment env)
@@ -124,7 +124,7 @@ namespace Chess.Tests
             return roomId;
         }
 
-        // Каждый игрок получил GameFinished ровно один раз: белые просрочили
+        // Each player got GameFinished exactly once: White ran out of time
         private static void AssertGameFinishedOnce(FakeHubEnvironment env)
         {
             var expected = new GameResult(PieceColor.Black, GameEndReason.Timeout);

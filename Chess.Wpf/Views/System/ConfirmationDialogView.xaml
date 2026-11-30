@@ -11,13 +11,13 @@
 
     <Grid Margin="12">
 
-        <!-- Основная карточка -->
+        <!-- Main card -->
         <Border CornerRadius="18"
                 Padding="24"
                 BorderThickness="1"
                 BorderBrush="#506079">
 
-            <!-- Градиентный фон -->
+            <!-- Gradient background -->
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0"
                                      EndPoint="1,1">
@@ -26,7 +26,7 @@
                 </LinearGradientBrush>
             </Border.Background>
 
-            <!-- Мягкая тень -->
+            <!-- Soft shadow -->
             <Border.Effect>
                 <DropShadowEffect Color="Black"
                                   BlurRadius="20"
@@ -41,8 +41,7 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Заголовок -->
-                <!-- Заголовок -->
+                <!-- Title -->
                 <StackPanel Grid.Row="0"
                             HorizontalAlignment="Center">
 
@@ -61,7 +60,7 @@
 
                 </StackPanel>
 
-                <!-- Описание -->
+                <!-- Description -->
                 <TextBlock x:Name="DialogMessage"
                             Grid.Row="1"
                             FontSize="15"
@@ -70,7 +69,7 @@
                             TextWrapping="Wrap"
                             VerticalAlignment="Center"/>
 
-                <!-- Кнопки -->
+                <!-- Buttons -->
                 <UniformGrid Grid.Row="2"
                              Columns="2"
                              >

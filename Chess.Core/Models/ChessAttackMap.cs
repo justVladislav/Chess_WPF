@@ -105,7 +105,7 @@ namespace Chess.Core.Models
             simulated?[to.Row, to.Column] = movingPiece;
             simulated?[from.Row, from.Column] = null;
 
-            // Если двигается король, его позиция изменилась
+            // A king move changes the king's position
             Position kingPosition = movingPiece.Type == PieceType.King
                 ? to
                 : chessBoard.KingPositions[movingPiece.Color];

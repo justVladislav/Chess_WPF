@@ -7,7 +7,7 @@ namespace Chess.Wpf.Views
 
 
     /// <summary>
-    /// Логика взаимодействия для SettingsView.xaml
+    /// Interaction logic for SettingsView.xaml
     /// </summary>
     public partial class SettingsView : Window
     {

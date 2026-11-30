@@ -11,7 +11,7 @@ public sealed class ChessRoomClock
     private long _lastTimestamp;
     private bool _isRunning;
 
-    // Источник времени: на сервере системный, в тестах — ручной
+    // Time source: the system clock on the server, a manual one in tests
     private readonly TimeProvider _time;
 
     public ChessRoomClock(int minutes, int incrementSeconds, TimeProvider? time = null)
@@ -87,11 +87,10 @@ public sealed class ChessRoomClock
         if (!_isRunning || _activePlayer != player)
             return false;
 
-        // Проверяем и выполняем шахматный ход
         if (!makeMove())
             return false;
 
-        // Ход принят — начисляем инкремент
+        // Move accepted: add the increment
         if (player == PieceColor.White)
             _whiteRemaining += _increment;
         else

@@ -12,11 +12,11 @@ namespace Chess.Wpf.ViewModels
         [ObservableProperty]
         private bool? _isDraw;
 
-        // Заголовок окна: кто победил или «Draw»
+        // Window title: who won, or "Draw"
         [ObservableProperty]
         private string? _winnerTitle;
 
-        // Строка под заголовком: как закончилась партия
+        // Line under the title: how the game ended
         [ObservableProperty]
         private string? _description;
 
@@ -30,8 +30,8 @@ namespace Chess.Wpf.ViewModels
 
         }
 
-        // Все тексты окна строятся из одного GameResult,
-        // чтобы окно не угадывало причину по IsDraw.
+        // All window texts are built from a single GameResult,
+        // so the window does not guess the reason from IsDraw.
         public void Apply(GameResult result)
         {
             IsDraw = result.IsDraw;
@@ -49,7 +49,7 @@ namespace Chess.Wpf.ViewModels
 
         private static string DescribeReason(GameResult result)
         {
-            // Проигравший нужен для сдачи и времени
+            // The loser is needed for resignation and timeout
             string loser = result.Winner switch
             {
                 PieceColor.White => "Black",

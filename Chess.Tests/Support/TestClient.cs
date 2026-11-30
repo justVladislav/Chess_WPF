@@ -5,16 +5,16 @@ using Chess.Wpf.ViewModels;
 
 namespace Chess.Tests.Support
 {
-    // Один игрок в сквозном тесте: настоящий сервис соединения и настоящая
-    // ViewModel доски. Связки между ними повторяют MainWindow.xaml.cs:
-    // GameStarted запускает доску, MoveApplied применяет ход сервера.
-    // Создавать и использовать только в потоке UI (UiThread.RunAsync).
+    // One player in an end-to-end test: a real connection service and a real
+    // board ViewModel. The wiring between them mirrors MainWindow.xaml.cs:
+    // GameStarted starts the board, MoveApplied applies the server move.
+    // Create and use only on the UI thread (UiThread.RunAsync).
     public sealed class TestClient : IAsyncDisposable
     {
         public ChessConnectionService Connection { get; }
         public ChessBoardViewModel Board { get; }
 
-        // Всё, что пришло от сервера, в порядке прихода
+        // Everything that came from the server, in arrival order
         public List<ChessRoomInfo> RoomUpdates { get; } = new();
         public List<GameStartInfo> Starts { get; } = new();
         public List<AppliedMove> Moves { get; } = new();
@@ -27,10 +27,10 @@ namespace Chess.Tests.Support
         public int NewGameAccepts { get; private set; }
         public int NewGameDeclines { get; private set; }
 
-        // Имя события и поток, в котором сервис его поднял
+        // Event name and the thread the service raised it on
         public List<(string Event, int ThreadId)> EventLog { get; } = new();
 
-        // true — сообщения о ходах до доски не доходят («потерялись в сети»)
+        // true: move messages do not reach the board ("lost in the network")
         public bool LoseIncomingMoves { get; set; }
 
         public TestClient(string hubUrl)
@@ -118,11 +118,11 @@ namespace Chess.Tests.Support
             };
         }
 
-        // Число ходов, которое показывает панель истории
+        // Number of moves the history panel shows
         public int ShownMoveCount =>
             Board.HistoryPanel.WhiteMoves.Count + Board.HistoryPanel.BlackMoves.Count;
 
-        // Фигура на клетке доски — та, что нарисована в UI
+        // The piece on a board square, as drawn in the UI
         public ChessPiece? PieceAt(Position position) =>
             Board.ChessBoardCells
                 .Single(c => c.Row == position.Row && c.Column == position.Column)
@@ -138,8 +138,8 @@ namespace Chess.Tests.Support
         }
     }
 
-    // JoinRoomAsync сохраняет сессию в %LOCALAPPDATA%\ChessWpf\Sessions.
-    // Тест убирает за собой файл своей комнаты, чтобы папка не росла.
+    // JoinRoomAsync saves the session to %LOCALAPPDATA%\ChessWpf\Sessions.
+    // The test removes its room's file so the folder does not grow.
     public static class SessionFiles
     {
         public static void DeleteFor(ChessConnectionService connection)
@@ -152,7 +152,7 @@ namespace Chess.Tests.Support
         }
     }
 
-    // Партия двух игроков на настоящем сервере, уже запущенная.
+    // A two-player game on a real server, already started.
     public sealed class OnlineGame : IAsyncDisposable
     {
         public required TestClient White { get; init; }
@@ -179,11 +179,11 @@ namespace Chess.Tests.Support
 
             Assert.True(await white.Connection.StartGameAsync(roomId));
 
-            // Ответ на вызов хаба и событие GameStarted приходят разными путями,
-            // поэтому события нужно дождаться явно.
+            // The hub call result and the GameStarted event come by different paths,
+            // so the event has to be awaited explicitly.
             await ui.WaitUntilAsync(
                 () => white.Starts.Count == 1 && black.Starts.Count == 1,
-                "GameStarted у обоих игроков");
+                "GameStarted at both players");
 
             return new OnlineGame
             {
