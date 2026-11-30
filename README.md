@@ -20,8 +20,11 @@ it validates moves, keeps the clocks and decides how the game ends.
 
 ## Quick start from the archives
 
-The archives are built by `publish.ps1` (see below) or downloaded from GitHub Releases:
-`ChessServer-win-x64-<version>.zip` and `ChessClient-win-x64-<version>.zip`.
+There are two archives: `ChessServer-win-x64-<version>.zip` and `ChessClient-win-x64-<version>.zip`.
+Download them from the [Releases](../../releases) page, or build them yourself with `publish.ps1`
+(see below). The green **Code → Download ZIP** button gives the source code, not these archives.
+
+Only the person running the server needs the server archive. Every player needs the client archive.
 
 ### Server
 
