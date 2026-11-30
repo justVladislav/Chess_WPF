@@ -1,0 +1,138 @@
+﻿<UserControl x:Class="Chess.Wpf.Views.ChessBoard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter
+        x:Key="BoolToVisibility"/>
+    </UserControl.Resources>
+
+    <AdornerDecorator>
+
+        <Grid x:Name="BoardRoot">
+
+            <ItemsControl ItemsSource="{Binding DisplayCells}"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch">
+
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="8" Columns="8"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+
+                        <Button
+                            Command="{Binding DataContext.SelectCellCommand,
+                                RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}"
+
+                            BorderThickness="0"
+                            Padding="0"
+                            AllowDrop="True"
+
+                            PreviewMouseLeftButtonDown="Cell_MouseDown"                           
+                            PreviewMouseMove="Cell_MouseMove"
+                            DragOver="Cell_DragOver"
+                            Drop="Cell_Drop"
+
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch">
+
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <ContentPresenter
+                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                </ControlTemplate>
+                            </Button.Template>
+
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Setter Property="Background"
+                                                Value="{Binding CellColor}"/>
+
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}"
+                                                         Value="True">
+                                                <Setter Property="Background"
+                                                        Value="LightGreen"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+
+                                <Image Source="{Binding PieceImagePath, TargetNullValue={x:Null}}"
+                                       Stretch="Uniform"
+                                       Margin="6"
+                                       IsHitTestVisible="False"/>
+
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+                
+            </ItemsControl>
+
+            <ItemsControl
+                ItemsSource="{Binding DisplayCells}"
+                Panel.ZIndex="10"
+                IsHitTestVisible="False">
+
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="8" Columns="8"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+
+                        <Viewbox Stretch="Uniform">
+                            <Grid Width="100" Height="100">
+                                <Ellipse>
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <!-- Дефолтные размеры -->
+                                            <Setter Property="Width" Value="28"/>
+                                            <Setter Property="Height" Value="28"/>
+
+                                            <!-- Базовые дефолтные значения (для IsLegalMove) -->
+                                            <Setter Property="Fill" Value="#66000000"/>
+                                            <Setter Property="Stroke" Value="Transparent"/>
+                                            <Setter Property="StrokeThickness" Value="0"/>
+                                            <Setter Property="Visibility" Value="{Binding IsLegalMove, Converter={StaticResource BoolToVisibility}}"/>
+
+                                            <Style.Triggers>
+                                                <!-- Используем MultiDataTrigger для проверки нескольких условий -->
+                                                <DataTrigger Binding="{Binding ShouldHighlight}"
+                                                                        Value="True">
+
+                                                    <!-- Эти сеттеры применятся ТОЛЬКО если ОБА условия равны True -->
+                                                    <Setter Property="Fill" Value="#33FF0000"/>
+                                                    <Setter Property="Stroke" Value="Red"/>
+                                                    <Setter Property="StrokeThickness" Value="3"/>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                    <Setter Property="Width" Value="100"/>
+                                                    <Setter Property="Height" Value="100"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>          
+
+                            </Grid>
+                        </Viewbox>
+
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+
+            </ItemsControl>
+
+        </Grid>
+    </AdornerDecorator>
+</UserControl>
+

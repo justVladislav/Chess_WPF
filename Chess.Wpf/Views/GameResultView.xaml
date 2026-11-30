@@ -1,0 +1,240 @@
+﻿<Window x:Class="Chess.Wpf.Views.GameResultView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gif="http://wpfanimatedgif.codeplex.com"
+        Title="Game Result"
+        Width="450"
+        Height="450"
+        MinWidth="450"
+        MinHeight="500"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="ToolWindow"
+        ResizeMode="NoResize"
+        Background="#111827">
+
+    <Grid Margin="12">
+
+        <!--
+        MAIN CARD
+        Border — контейнер WPF, позволяющий задать фон,
+        рамку, скругление, внутренние отступы и визуальные эффекты.
+        -->
+        <Border CornerRadius="18"
+                Padding="25"
+                BorderThickness="1"
+                BorderBrush="#506079"
+                Opacity="0"
+                RenderTransformOrigin="0.5,0.5">
+
+            <!--
+            RenderTransformOrigin — точка, относительно
+            которой выполняются визуальные трансформации.
+
+            Значения нормализованы (от 0 до 1):
+            0,0     = левый верхний угол.
+            0.5,0.5 = центр элемента.
+            1,1     = правый нижний угол.
+
+            В нашем случае масштабирование идёт от центра.
+            -->
+
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0"
+                                     EndPoint="1,1">
+                    <GradientStop Color="#303C52" Offset="0"/>
+                    <GradientStop Color="#171E2D" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+
+            <Border.Effect>
+                <DropShadowEffect Color="Black"
+                                  BlurRadius="25"
+                                  ShadowDepth="5"
+                                  Opacity="0.45"/>
+            </Border.Effect>
+
+            <Border.RenderTransform>
+                <ScaleTransform ScaleX="0.96"
+                                ScaleY="0.96"/>
+            </Border.RenderTransform>
+
+            <!-- Entrance Animation -->
+            <Border.Triggers>
+                <EventTrigger RoutedEvent="Loaded">
+                    <BeginStoryboard>
+                        <Storyboard>
+
+                            <DoubleAnimation
+                                Storyboard.TargetProperty="Opacity"
+                                From="0"
+                                To="1"
+                                Duration="0:0:0.4"/>
+
+                            <DoubleAnimation
+                                Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleX)"
+                                From="0.96"
+                                To="1"
+                                Duration="0:0:0.4"/>
+
+                            <DoubleAnimation
+                                Storyboard.TargetProperty="RenderTransform.(ScaleTransform.ScaleY)"
+                                From="0.96"
+                                To="1"
+                                Duration="0:0:0.4"/>
+
+                        </Storyboard>
+                    </BeginStoryboard>
+                </EventTrigger>
+            </Border.Triggers>
+
+            <!-- Content -->
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Header -->
+                <StackPanel Grid.Row="0"
+                            HorizontalAlignment="Center"
+                            Margin="0,5,0,10">
+
+                    <TextBlock Text="GAME OVER"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="#94A3B8"
+                               
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,12"/>
+
+                    <!-- Winner / Draw -->
+                    <!-- Текст строит GameResultViewModel.Apply по GameEndReason;
+                         окно отвечает только за цвет -->
+                    <TextBlock FontSize="26"
+                               FontWeight="Bold"
+                               TextAlignment="Center"
+                               HorizontalAlignment="Center"
+                               Text="{Binding WinnerTitle}">
+
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground"
+                                        Value="#B9C6DA"/>
+
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDraw}"
+                                                 Value="False">
+                                        <Setter Property="Foreground"
+                                                Value="#FFD68A"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+
+                    </TextBlock>
+
+                    <!-- Result Description: Checkmate / Resigned / Ran Out of Time / ... -->
+                    <TextBlock FontSize="14"
+                               Foreground="#B9C6DA"
+                               TextAlignment="Center"
+                               HorizontalAlignment="Center"
+                               Margin="0,9,0,0"
+                               Text="{Binding Description}"/>
+
+                </StackPanel>
+
+                <!-- Animated GIF -->
+                <Grid Grid.Row="1"
+                      Margin="0,8,0,15">
+
+                    <Image MaxWidth="240"
+                           MaxHeight="200"
+                           Stretch="Uniform"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center">
+
+                        <Image.Style>
+                            <Style TargetType="Image">
+
+                                <Setter Property="gif:ImageBehavior.AnimatedSource"
+                                        Value="../Resources/resign.gif"/>
+
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDraw}"
+                                                 Value="True">
+
+                                        <Setter Property="gif:ImageBehavior.AnimatedSource"
+                                                Value="../Resources/draw.gif"/>
+
+                                    </DataTrigger>
+                                </Style.Triggers>
+
+                            </Style>
+                        </Image.Style>
+
+                    </Image>
+
+                </Grid>
+
+                <!-- Footer -->
+                <StackPanel Grid.Row="2">
+
+                    <Border Height="1"
+                            Background="#405069"
+                            Margin="0,0,0,5"/>
+
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Кнопка 1: Revanche (Верхний ряд, левая колонка) -->
+                        <Button Grid.Row="0" Grid.Column="0"
+                                Command="{Binding RevancheCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Content="↻  Revanche"
+                                Height="46"
+                                Margin="0,0,3,4"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Cursor="Hand"/>
+
+                        <!-- Кнопка 2: New Game (Верхний ряд, правая колонка) -->
+                        <Button Grid.Row="0" Grid.Column="1"
+                                Command="{Binding NewGameCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Content="♟  New Game"
+                                Height="46"
+                                Margin="3,0,0,4"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Cursor="Hand"/>
+
+                        <!-- Кнопка 3: Exit (Нижний ряд, растянута на обе колонки) -->
+                        <Button Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                                Click="Exit_Click"
+                                Content="Exit"                                
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Background="#333333"
+                                BorderBrush="Red"
+                                FontSize="14"
+                                Height="46"
+                                Margin="0,3,0,0"
+                                Cursor="Hand"/>
+                    </Grid>
+
+                </StackPanel>
+
+            </Grid>
+
+        </Border>
+
+    </Grid>
+
+</Window>

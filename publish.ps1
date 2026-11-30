@@ -30,7 +30,7 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 
 # Клиент: один exe. Нативные библиотеки WPF тоже внутри, иначе они лягут рядом.
 # Сжатие уменьшает exe примерно вдвое ценой чуть более долгого запуска.
-Invoke-Publish 'Learning_C#\Learning_CSharp.csproj' 'win-x64' 'ChessClient-win-x64' @(
+Invoke-Publish 'Chess.Wpf\Chess.Wpf.csproj' 'win-x64' 'ChessClient-win-x64' @(
     '-p:PublishSingleFile=true',
     '-p:IncludeNativeLibrariesForSelfExtract=true',
     '-p:EnableCompressionInSingleFile=true')

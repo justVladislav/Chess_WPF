@@ -10,9 +10,8 @@
 |---|---|
 | `Chess.Core` | Правила: ходы, шах, мат, пат, рокировка, взятие на проходе, превращение, ничьи по правилам |
 | `Chess.Server` | Сервер: комнаты, часы, хаб `/chess` |
-| `Learning_C#` | Клиент `ChessClient.exe` (WPF) |
-| `Learning_C_.Tests` | Тесты: правила, сервер, ViewModel без окон, сквозные «клиент — сервер» |
-| `docs` | План работ `remain_to_do.docx` |
+| `Chess.Wpf` | Клиент `ChessClient.exe` (WPF) |
+| `Chess.Tests` | Тесты: правила, сервер, ViewModel без окон, сквозные «клиент — сервер» |
 
 ## Требования
 
@@ -81,8 +80,8 @@ sc.exe delete ChessServer
 ## Сборка и тесты
 
 ```powershell
-dotnet build Learning_C#.slnx
-dotnet test Learning_C_.Tests
+dotnet build Chess.slnx
+dotnet test Chess.Tests
 ```
 
 Тесты поднимают настоящий сервер внутри процесса на свободном порту, отдельно
@@ -100,7 +99,7 @@ dotnet test Learning_C_.Tests
 
 ## Файлы клиента
 
-`%LOCALAPPDATA%\LearningChess\`:
+`%LOCALAPPDATA%\ChessWpf\`:
 
 - `Logs\client.log` — журнал ошибок клиента;
 - `Sessions\` — токены для Rejoin (зашифрованы DPAPI, файлы старше суток удаляются при запуске).
